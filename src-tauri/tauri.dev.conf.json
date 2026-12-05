@@ -11,6 +11,7 @@
     ]
   },
   "bundle": {
-    "externalBin": []
+    "externalBin": [],
+    "resources": null
   }
 }

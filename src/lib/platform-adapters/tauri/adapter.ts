@@ -6,7 +6,6 @@ import { readFile, writeFile }                             from '@tauri-apps/plu
 import { fetch as tauriFetch }                             from '@tauri-apps/plugin-http'
 import { open as openUrl }                                 from '@tauri-apps/plugin-shell'
 import { getVersion }                                      from '@tauri-apps/api/app'
-import { connect, disconnect, setActivity, clearActivity } from 'tauri-plugin-discord-rpc-api'
 import { compareVersions, isPrerelease }                  from '#lib/core/version.ts'
 import type {
   PlatformAdapter, PlatformFeature, Platform,
@@ -15,23 +14,17 @@ import type {
   UpdateProgress, MigrateProgress,
 } from '#lib/platform-adapters/types.ts'
 
-const DISCORD_APP_ID = '1487894643613106298'
-
 export class TauriAdapter implements PlatformAdapter {
   readonly platform: Platform = 'tauri'
 
-  async init() {
-    await connect(DISCORD_APP_ID).catch(() => {})
-  }
+  async init() {}
 
-  async destroy() {
-    await disconnect().catch(() => {})
-  }
+  async destroy() {}
 
   isSupported(feature: PlatformFeature): boolean {
     const supported: PlatformFeature[] = [
       'biometric-auth',
-      'native-window', 'filesystem', 'app-updates', 'discord-rpc',
+      'native-window', 'filesystem', 'app-updates',
     ]
     return supported.includes(feature)
   }
@@ -205,13 +198,9 @@ export class TauriAdapter implements PlatformAdapter {
     await win.setFullscreen(!await win.isFullscreen())
   }
 
-  async setDiscordPresence(presence: DiscordPresence): Promise<void> {
-    await setActivity(presence).catch(() => {})
-  }
+  async setDiscordPresence(_presence: DiscordPresence): Promise<void> {}
 
-  async clearDiscordPresence(): Promise<void> {
-    await clearActivity().catch(() => {})
-  }
+  async clearDiscordPresence(): Promise<void> {}
 
   async getVersion(): Promise<string> {
     return getVersion()

@@ -8,7 +8,7 @@ pub fn install<R: Runtime>(window: &WebviewWindow<R>) {
     let result = window.with_webview(|webview| {
         #[cfg(target_os = "linux")]
         {
-            use webkit2gtk::WebViewExt;
+            use webkit6::prelude::WebViewExt;
             webview.inner().connect_web_process_terminated(|view, reason| {
                 eprintln!("webview: content process ended ({reason:?}); reloading");
                 view.reload();

@@ -15,16 +15,12 @@ export function titleSimilarity(a: string, b: string): number {
   return intersection / new Set([...wordsA, ...wordsB]).size;
 }
 
-export function alStatusToTrack(s: string): number {
-  switch (s) {
-    case "CURRENT": return 1;
-    case "PLANNING": return 2;
-    case "COMPLETED": return 3;
-    case "PAUSED": return 4;
-    case "DROPPED": return 5;
-    case "REPEATING": return 6;
-    default: return 2;
+export function statusToTrack(statusMap: { remoteKey: string; value: number }[], s: string): number {
+  const normalized = s.trim();
+  for (const m of statusMap) {
+    if (m.remoteKey.toLowerCase() === normalized.toLowerCase()) return m.value;
   }
+  return 2;
 }
 
 export function searchQueries(remote: TrackerLibraryEntry): string[] {

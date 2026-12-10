@@ -339,6 +339,7 @@ export interface Tracker {
 	username: string | null
 	scoreOptions: string[]
 	statusOptions: { value: number; name: string; animeName: string }[]
+	statusMap: { remoteKey: string; value: number }[]
 }
 
 export interface TrackSearchResult {

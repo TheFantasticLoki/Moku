@@ -207,6 +207,16 @@ Questions, feedback, or just want to hang out — join the Discord.
 
 ---
 
+## Credits
+
+Thank you to all the people who have contributed!
+
+<a href="https://github.com/moku-project/Moku/graphs/contributors">
+    <img src="https://contrib.rocks/image?repo=moku-project/Moku" alt="Moku app contributors" title="Moku app contributors" width="800"/>
+</a>
+
+---
+
 ## License
 
 Distributed under the [Apache 2.0 License](./LICENSE).

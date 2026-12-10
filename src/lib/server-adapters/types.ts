@@ -341,6 +341,8 @@ export interface Tracker {
 	statusOptions: { value: number; name: string; animeName: string }[]
 	statusMap: { remoteKey: string; value: number }[]
 	supportsLibraryImport: boolean
+	supportsReadingDates: boolean
+	supportsPrivateTracking: boolean
 }
 
 export interface TrackSearchResult {

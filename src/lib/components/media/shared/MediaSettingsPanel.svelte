@@ -48,7 +48,7 @@
 <style>
   .msp-backdrop {
     position: fixed; inset: 0;
-    z-index: 39;
+    z-index: var(--z-reader-panel);
     background: rgba(0, 0, 0, 0.12);
   }
 
@@ -57,7 +57,7 @@
     right: var(--sp-3);
     width: 340px;
     max-width: calc(100vw - var(--sp-6));
-    z-index: 41;
+    z-index: var(--z-reader-panel);
     display: flex;
     flex-direction: column;
     border-radius: var(--radius-lg);
@@ -154,6 +154,7 @@
   :global(.msp-tiles) { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   :global(.msp-tile) {
     display: flex; flex-direction: column; align-items: center; gap: 5px;
+    min-width: 0;
     padding: 9px 4px; border-radius: var(--radius-md);
     border: 1px solid var(--frost-border); background: none;
     color: var(--text-muted); cursor: pointer;

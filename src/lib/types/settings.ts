@@ -1,10 +1,17 @@
 import { DEFAULT_KEYBINDS, type Keybinds } from '#lib/core/keybinds/defaultBinds.ts'
 import type { LibrarySortOption, LibraryStatusFilter, LibraryContentFilter } from '#lib/state/library.svelte.ts'
 
-export type PageStyle = 'single' | 'double' | 'auto' | 'longstrip'
+export type PageStyle = 'auto' | 'paged' | 'strip'
+
+/** Reader zoom: 1 fits the page to the view; strips go as narrow as ZOOM_MIN. */
+export const ZOOM_STEP = 0.05
+export const ZOOM_MIN = 0.1
+export const ZOOM_MAX = 3.0
 export type PageTransition = 'none' | 'fade' | 'slide' | 'flip'
 export type FitMode = 'width' | 'height' | 'screen' | 'original'
 export type ReadingDirection = 'ltr' | 'rtl'
+export type TapZoneLayout = 'default' | 'l-shaped' | 'kindle-ish' | 'edge' | 'right-left' | 'disabled'
+export type TapZoneInvert = 'none' | 'horizontal' | 'vertical' | 'both'
 export type ChapterSortDir = 'desc' | 'asc'
 export type ChapterSortMode = 'source' | 'chapterNumber' | 'uploadDate'
 export type ContentLevel = 'strict' | 'moderate' | 'unrestricted'
@@ -111,10 +118,14 @@ export const DEFAULT_MANGA_PREFS: MangaPrefs = {
 
 export interface ReaderSettings {
 	pageStyle: PageStyle
+	doublePage: boolean
 	transition: PageTransition
 	fitMode: FitMode
 	readingDirection: ReadingDirection
 	readerZoom: number
+	readerZoomMinFit: boolean
+	tapZoneLayout: TapZoneLayout
+	tapZoneInvert: TapZoneInvert
 	pageGap: boolean
 	optimizeContrast: boolean
 	offsetDoubleSpreads: boolean
@@ -129,10 +140,14 @@ export interface ReaderPreset {
 
 export interface Settings {
 	pageStyle: PageStyle
+	doublePage: boolean
 	transition: PageTransition
 	readingDirection: ReadingDirection
 	fitMode: FitMode
 	readerZoom: number
+	readerZoomMinFit: boolean
+	tapZoneLayout: TapZoneLayout
+	tapZoneInvert: TapZoneInvert
 	pageGap: boolean
 	optimizeContrast: boolean
 	offsetDoubleSpreads: boolean
@@ -235,11 +250,15 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
 	serverAuthUser: '',
 	serverAuthPass: '',
-	pageStyle: 'longstrip',
+	pageStyle: 'strip',
+	doublePage: false,
 	transition: 'none',
 	readingDirection: 'ltr',
 	fitMode: 'width',
 	readerZoom: 1.0,
+	readerZoomMinFit: false,
+	tapZoneLayout: 'default',
+	tapZoneInvert: 'none',
 	pageGap: true,
 	optimizeContrast: false,
 	offsetDoubleSpreads: false,

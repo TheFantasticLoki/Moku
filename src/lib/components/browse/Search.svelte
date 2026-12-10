@@ -8,6 +8,7 @@
   import { toCachedManga, toBrowseManga, toSource, shouldHideNsfw, runConcurrent, type CachedManga, coverFirst } from "#lib/components/browse/lib/searchFilter.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
   import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
+  import { normalizeTitle }     from "#lib/core/util.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
 
   import KeywordTab from "#lib/components/browse/KeywordTab.svelte";
@@ -122,10 +123,10 @@
     for (const m of incoming) {
       if (shouldHideNsfw(m as any, settingsState.settings)) continue;
       if (popular_seenIds.has(m.id)) continue;
-      const norm = m.title.toLowerCase().replace(/[^a-z0-9\s]/g, " ").trim();
-      if (popular_seenTitles.has(norm)) continue;
+      const key = normalizeTitle(m.title);
+      if (key && popular_seenTitles.has(key)) continue;
       popular_seenIds.add(m.id);
-      popular_seenTitles.add(norm);
+      if (key) popular_seenTitles.add(key);
       toAdd.push(m);
     }
     if (!toAdd.length) return;
@@ -347,7 +348,7 @@
 
 <style>
   .root   { display: flex; flex-direction: column; height: 100%; overflow: hidden; animation: fadeIn 0.14s ease both; }
-  .header { position: relative; z-index: 100; display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-6); flex-shrink: 0; border-bottom: 1px solid var(--border-dim); }
+  .header { position: relative; z-index: var(--z-header); display: flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-6); flex-shrink: 0; border-bottom: 1px solid var(--border-dim); }
   .heading { font-family: var(--font-ui); font-size: var(--text-xs); color: var(--text-faint); letter-spacing: var(--tracking-wider); text-transform: uppercase; flex-shrink: 0; }
   .tabs { margin-left: auto; display: flex; gap: 2px; background: var(--bg-raised); border: 1px solid var(--border-dim); border-radius: var(--radius-md); padding: 2px; position: relative; }
   .tab-slide-indicator { position: absolute; top: 2px; bottom: 2px; left: 0; border-radius: var(--radius-sm); background: var(--accent-muted); border: 1px solid var(--accent-dim); pointer-events: none; z-index: 0; transition: transform 0.22s cubic-bezier(0.16,1,0.3,1), width 0.22s cubic-bezier(0.16,1,0.3,1); }

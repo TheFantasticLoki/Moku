@@ -124,7 +124,7 @@ export function readLedger(trackerKey: string, importKind: ContentType): ImportL
     if (p.v !== LEDGER_VER) return { ...EMPTY_LEDGER };
     return {
       v: LEDGER_VER,
-      lastStatuses: Array.isArray(p.lastStatuses) && p.lastStatuses.length ? p.lastStatuses : ["CURRENT"],
+      lastStatuses: Array.isArray(p.lastStatuses) && p.lastStatuses.length ? p.lastStatuses : [],
       lastSeen: p.lastSeen && typeof p.lastSeen === "object" ? p.lastSeen : {},
       lastFetchedAt: typeof p.lastFetchedAt === "number" ? p.lastFetchedAt : 0,
     };

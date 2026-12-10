@@ -2,10 +2,9 @@
   import { onDestroy } from "svelte";
   import { X, ArrowLeft, CircleNotch, ArrowRight, Check, Warning, Sparkle, DownloadSimple, TrayArrowDown, ArrowsClockwise, Pause, Play, Trash, Books, FilmSlate } from "phosphor-svelte";
   import { tsunagu } from "#lib/server-adapters/tsunagu/index.ts";
-import { trackerState } from "#lib/state/trackers.svelte.ts";
-import Thumbnail from "#lib/components/shared/manga/Thumbnail.svelte";
-import ExtensionIcon from "#lib/components/extensions/ExtensionIcon.svelte";
-import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
+  import Thumbnail from "#lib/components/shared/manga/Thumbnail.svelte";
+  import ExtensionIcon from "#lib/components/extensions/ExtensionIcon.svelte";
+  import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   import { addToast } from "#lib/state/notifications.svelte.ts";
   import { settingsState } from "#lib/state/settings.svelte.ts";
   import { loadLibrary } from "#lib/state/library.svelte.ts";
@@ -16,11 +15,11 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
   import {
-    EMPTY_LEDGER, LEDGER_VER,
+    STATUS_KEYS, EMPTY_LEDGER, LEDGER_VER,
     SEARCH_GAP_MS, SEARCH_QUERY_GAP_MS, ANILIST_GAP_MS, SNAPSHOT_TTL_MS, MATCH_THRESHOLD, GOOD_ENOUGH,
   } from "./trackerImport/types";
   import type { Phase, EntryStatus, EntryResult, CachePayload, ImportLedger } from "./trackerImport/types";
-  import { sleep, statusToTrack, searchQueries, displayTitle, displaySub, scoreHit, previouslySeenIds } from "./trackerImport/utils";
+  import { sleep, alStatusToTrack, searchQueries, displayTitle, displaySub, scoreHit, previouslySeenIds } from "./trackerImport/utils";
   import {
     fromCachedMatch, buildCachePayload, hasResumableEntries,
     writeCache, clearCacheStorage, readCache as readCacheStorage,
@@ -44,7 +43,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   let selectedLang = $state(LANG_ALL);
   let langStripEl: HTMLDivElement | undefined = $state();
   let langStripOverflow = $state(false);
-  let selectedStatuses = $state<string[]>([]);
+  let selectedStatuses = $state<string[]>(["CURRENT"]);
   let dryRun = $state(false);
   let stubImport = $state(false);
   let cancelled = false;
@@ -66,28 +65,15 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
 
   const isAnime = $derived(importKind === "ANIME");
   const progressWord = $derived(isAnime ? t('trackerImport.epAbbr') : t('trackerImport.chAbbr'));
-  const tracker = $derived.by(() => trackerState.byKey(trackerKey));
-  const statusOptions = $derived(tracker?.statusOptions ?? []);
-  const statusMap = $derived(tracker?.statusMap ?? []);
-  const allStatusKeys = $derived(statusMap.map(m => m.remoteKey));
-
-  function statusLabelKey(value: number, isAnime: boolean): MessageKey {
-    switch (value) {
-      case 1: return isAnime ? "trackerImport.statusWatching" : "trackerImport.statusReading";
-      case 2: return "trackerImport.statusPlanning";
-      case 3: return "trackerImport.statusCompleted";
-      case 4: return "trackerImport.statusPaused";
-      case 5: return "trackerImport.statusDropped";
-      case 6: return isAnime ? "trackerImport.statusRewatching" : "trackerImport.statusRereading";
-      default: return "trackerImport.statusPlanning";
-    }
-  }
-
-  const statusChips = $derived(statusOptions.map(s => {
-    const mapEntry = statusMap.find(m => m.value === s.value);
-    const key = mapEntry?.remoteKey ?? String(s.value);
-    return { key, value: s.value, label: statusLabelKey(s.value, isAnime) as MessageKey };
-  }));
+  const statusChips = $derived(STATUS_KEYS.map(key => ({
+    key,
+    label: (key === "CURRENT" ? (isAnime ? "trackerImport.statusWatching" : "trackerImport.statusReading")
+      : key === "REPEATING" ? (isAnime ? "trackerImport.statusRewatching" : "trackerImport.statusRereading")
+      : key === "PLANNING" ? "trackerImport.statusPlanning"
+      : key === "COMPLETED" ? "trackerImport.statusCompleted"
+      : key === "PAUSED" ? "trackerImport.statusPaused"
+      : "trackerImport.statusDropped") as MessageKey,
+  })));
   const allSources = $derived(installedSources.filter(s => s.contentType === importKind));
   const availableLangs = $derived.by(() => {
     const langs = Array.from(new Set<string>(allSources.map(s => canonicalLang(s.lang)))).sort();
@@ -145,25 +131,17 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   const statusCounts = $derived.by(() => {
     const prevAll = new Set(Object.values(ledger.lastSeen).flat());
     const hasHistory = ledger.lastFetchedAt > 0;
-    // Map each remote status key to its canonical value so MAL's "watching"/"reading"
-    // (both canonical value 1) aggregate under the same chip.
-    const remoteToValue = new Map<string, number>();
-    for (const m of statusMap) remoteToValue.set(m.remoteKey.toLowerCase(), m.value);
     const out: Record<string, { left: number; neu: number; total: number }> = {};
-    for (const s of statusOptions) {
-      const key = String(s.value);
-      const rows = listSnapshot.filter(e => {
-        const v = remoteToValue.get((e.status || "").toLowerCase());
-        return v !== undefined && v === s.value;
-      });
+    for (const s of STATUS_KEYS) {
+      const rows = listSnapshot.filter(e => (e.status || "").toUpperCase() === s);
       const left = rows.filter(e => !pulledSet.has(e.remoteId)).length;
       const neu = hasHistory ? rows.filter(e => !prevAll.has(e.remoteId) && !pulledSet.has(e.remoteId)).length : 0;
-      out[key] = { left, neu, total: rows.length };
+      out[s] = { left, neu, total: rows.length };
     }
     return out;
   });
-  const leftoverTotal = $derived(statusOptions.reduce((n, s) => n + (statusCounts[String(s.value)]?.left ?? 0), 0));
-  const newTotal = $derived(statusOptions.reduce((n, s) => n + (statusCounts[String(s.value)]?.neu ?? 0), 0));
+  const leftoverTotal = $derived(STATUS_KEYS.reduce((n, s) => n + (statusCounts[s]?.left ?? 0), 0));
+  const newTotal = $derived(STATUS_KEYS.reduce((n, s) => n + (statusCounts[s]?.neu ?? 0), 0));
   const allMissingSelected = $derived(missingIds.length > 0 && missingIds.every(id => selectedIds.includes(id)));
   const selectedMissing = $derived(selectedIds.filter(id => missingIds.includes(id)).length);
   const assignRows = $derived.by(() => {
@@ -238,8 +216,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   function rememberSeen(rows: TrackerLibraryEntry[], statuses: string[]) {
     const lastSeen = { ...ledger.lastSeen };
     for (const key of statuses) {
-      const wanted = key.toUpperCase();
-      lastSeen[key] = rows.filter(e => (e.status || "").toUpperCase() === wanted).map(e => e.remoteId);
+      lastSeen[key] = rows.filter(e => (e.status || "").toUpperCase() === key).map(e => e.remoteId);
     }
     persistLedger({ lastSeen, lastFetchedAt: Date.now(), lastStatuses: [...selectedStatuses] });
   }
@@ -262,24 +239,23 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
 
   async function refreshSnapshot() {
     const kind = importKind;
-    const key = trackerKey;
     snapshotLoading = true;
     const run = (async () => {
       try {
         const [remote, local] = await Promise.all([
-          tsunagu.trackerLibrary(key, kind, [...allStatusKeys]),
+          tsunagu.trackerLibrary(trackerKey, kind, [...STATUS_KEYS]),
           tsunagu.library(kind).catch(() => []),
         ]);
-        if (cancelled || importKind !== kind || trackerKey !== key) return;
+        if (cancelled || importKind !== kind) return;
         listSnapshot = remote;
         snapshotAt = Date.now();
-        pulledIds = local.flatMap(m => (m.trackLinks ?? []).filter(l => l.trackerKey === key).map(l => l.remoteId));
+        pulledIds = local.flatMap(m => (m.trackLinks ?? []).filter(l => l.trackerKey === trackerKey).map(l => l.remoteId));
       } catch {
-        if (cancelled || importKind !== kind || trackerKey !== key) return;
+        if (cancelled || importKind !== kind) return;
         listSnapshot = [];
         snapshotAt = 0;
       } finally {
-        if (importKind === kind && trackerKey === key) snapshotLoading = false;
+        if (importKind === kind) snapshotLoading = false;
       }
     })();
     snapshotTask = run;
@@ -288,12 +264,11 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
 
   async function loadRemoteList(): Promise<{ rows: TrackerLibraryEntry[]; fromCache: boolean }> {
     const kind = importKind;
-    const key = trackerKey;
     if (snapshotTask) await snapshotTask;
-    if (cancelled || importKind !== kind || trackerKey !== key) return { rows: [], fromCache: true };
+    if (cancelled || importKind !== kind) return { rows: [], fromCache: true };
     if (snapshotIsFresh()) return { rows: snapshotForStatuses(selectedStatuses), fromCache: true };
-    const remote = await tsunagu.trackerLibrary(key, kind, selectedStatuses);
-    if (cancelled || importKind !== kind || trackerKey !== key) return { rows: remote, fromCache: false };
+    const remote = await tsunagu.trackerLibrary(trackerKey, kind, selectedStatuses);
+    if (cancelled || importKind !== kind) return { rows: remote, fromCache: false };
     mergeSnapshot(remote);
     return { rows: remote, fromCache: false };
   }
@@ -334,7 +309,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     halt = true;
     cancelled = false;
     persistCacheNow();
-    if (listSnapshot.length) rememberSeen(listSnapshot, [...allStatusKeys]);
+    if (listSnapshot.length) rememberSeen(listSnapshot, [...STATUS_KEYS]);
     phase = "pick-target";
   }
 
@@ -342,14 +317,12 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     halt = true;
     cancelled = true;
     persistCacheNow();
-    if (listSnapshot.length) rememberSeen(listSnapshot, [...allStatusKeys]);
+    if (listSnapshot.length) rememberSeen(listSnapshot, [...STATUS_KEYS]);
     persistLedger({ lastStatuses: [...selectedStatuses] });
     onClose();
   }
 
   $effect(() => {
-    void trackerKey;
-    void importKind;
     tsunagu.installedExtensions()
       .then(exts => {
         installedSources = exts
@@ -370,19 +343,11 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   });
 
   function toggleStatus(key: string) {
-    // Toggle by canonical value: clicking a chip adds/removes every remoteKey
-    // that maps to that value (e.g. MAL's "reading" and "watching" both map to 1).
-    const chip = statusChips.find(c => c.key === key);
-    const value = chip ? chip.value : Number(key);
-    const keysForValue = statusMap
-      .filter(m => m.value === value)
-      .map(m => m.remoteKey);
-    const hasAll = keysForValue.every(k => selectedStatuses.includes(k));
-    if (hasAll) {
-      if (selectedStatuses.length === keysForValue.length) return;
-      selectedStatuses = selectedStatuses.filter(s => !keysForValue.includes(s));
+    if (selectedStatuses.includes(key)) {
+      if (selectedStatuses.length === 1) return;
+      selectedStatuses = selectedStatuses.filter(s => s !== key);
     } else {
-      selectedStatuses = [...new Set([...selectedStatuses, ...keysForValue])];
+      selectedStatuses = [...selectedStatuses, key];
     }
     persistLedger({ lastStatuses: [...selectedStatuses] });
   }
@@ -399,7 +364,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     snapshotTask = null;
     draft = readCacheStorage(trackerKey, importKind);
     ledger = readLedgerStorage(trackerKey, importKind);
-    selectedStatuses = (!draft && ledger.lastStatuses.length) ? [...ledger.lastStatuses] : [...allStatusKeys];
+    selectedStatuses = (!draft && ledger.lastStatuses.length) ? [...ledger.lastStatuses] : ["CURRENT"];
     if (draft?.statuses.length) selectedStatuses = [...draft.statuses];
   }
 
@@ -656,7 +621,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     const link = existing ?? await tsunagu.bindTrack(mediaId, trackerKey, entry.remote.remoteId);
     if (!existing) await sleep(ANILIST_GAP_MS);
     await tsunagu.updateTrack(link.id, {
-      status: statusToTrack(statusMap, entry.remote.status),
+      status: alStatusToTrack(entry.remote.status),
       score: entry.remote.score,
       lastChapterRead: entry.remote.progress,
     });
@@ -768,7 +733,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `tracker-import-${trackerKey}-${importKind}-failed.json`;
+    a.download = `anilist-import-${trackerKey}-${importKind}-failed.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -838,17 +803,16 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
             </div>
             <div class="status-chips">
               {#each statusChips as s}
-                {@const counts = statusCounts[String(s.value)]}
                 <button
                   class="status-chip"
                   class:status-chip-active={selectedStatuses.includes(s.key)}
                   onclick={() => toggleStatus(s.key)}
                 >
                   {t(s.label)}
-                  {#if counts?.neu}
-                    <span class="chip-badge chip-badge-new">{t('trackerImport.chipNew', { left: counts.left, count: counts.neu })}</span>
-                  {:else if counts?.left}
-                    <span class="chip-badge">{counts.left}</span>
+                  {#if statusCounts[s.key]?.neu}
+                    <span class="chip-badge chip-badge-new">{t('trackerImport.chipNew', { left: statusCounts[s.key].left, count: statusCounts[s.key].neu })}</span>
+                  {:else if statusCounts[s.key]?.left}
+                    <span class="chip-badge">{statusCounts[s.key].left}</span>
                   {/if}
                 </button>
               {/each}
@@ -858,7 +822,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
             {:else if listSnapshot.length > 0}
               <p class="list-hint">
                 {t('trackerImport.notInLibrary', { count: leftoverTotal })}
-                {#if newTotal > 0} · {t('trackerImport.newOnTracker', { count: newTotal, tracker: trackerName })}{/if}
+                {#if newTotal > 0} · {t('trackerImport.newOnAniList', { count: newTotal })}{/if}
                 {#if ledger.lastFetchedAt}
                   · {t('trackerImport.lastSync', { date: new Date(ledger.lastFetchedAt).toLocaleDateString() })}
                 {/if}

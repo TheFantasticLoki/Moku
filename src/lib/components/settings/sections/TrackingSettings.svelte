@@ -103,16 +103,19 @@
         <p class="s-empty">{t("settings.tracking.empty")}</p>
       {:else}
         {#each trackerState.list as tr (tr.key)}
+          {@const isMal = tr.key === "mal" || tr.key === "myanimelist"}
           <div class="trk">
             <div class="trk-top">
               <TrackerLogo trackerKey={tr.key} iconUrl={tr.iconUrl} size={22} />
               <div class="trk-id">
                 <span class="trk-name">{tr.name}</span>
-                {#if tr.isLoggedIn && tr.username}
+                {#if !isMal && tr.isLoggedIn && tr.username}
                   <span class="trk-user">{t("settings.tracking.signedInAs", { username: tr.username })}</span>
                 {/if}
               </div>
-              {#if !tr.configured}
+              {#if isMal}
+                <span class="trk-badge trk-badge-off">{t("settings.tracking.comingSoon")}</span>
+              {:else if !tr.configured}
                 <span class="trk-badge trk-badge-off">{t("settings.tracking.notConfigured")}</span>
               {:else if tr.isLoggedIn}
                 <span class="trk-badge trk-badge-on"><CheckCircle size={11} weight="fill" /> {t("settings.tracking.statusConnected")}</span>
@@ -121,13 +124,16 @@
               {/if}
             </div>
 
-            {#if !tr.configured}
+            {#if isMal}
+              <p class="s-desc">{t("settings.tracking.malUnavailable")}</p>
+
+            {:else if !tr.configured}
               {@const oauthParts = noOauthClientParts(tr.name)}
               <p class="s-desc">{oauthParts[0]}<code>TSUNAGU_ANILIST_CLIENT_ID</code>{oauthParts[1]}</p>
 
             {:else if tr.isLoggedIn}
               <div class="trk-actions">
-                {#if tr.supportsLibraryImport}
+                {#if tr.key === "anilist"}
                   <button class="s-btn s-btn-accent" onclick={() => (importKey = tr.key)}>
                     <TrayArrowDown size={12} weight="light" /> {t("settings.tracking.importFrom", { name: tr.name })}
                   </button>

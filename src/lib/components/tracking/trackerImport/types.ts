@@ -1,6 +1,8 @@
 import type { Manga } from "#lib/types/index.ts";
 import type { ContentType, TrackerLibraryEntry } from "#lib/server-adapters/types.ts";
 
+export const STATUS_KEYS = ["CURRENT", "PLANNING", "COMPLETED", "PAUSED", "DROPPED", "REPEATING"] as const;
+
 export type Phase = "pick-target" | "matching" | "assign" | "importing" | "done";
 export type EntryStatus = "pending" | "searching" | "found" | "no-match" | "already" | "skipped" | "imported" | "failed";
 
@@ -50,7 +52,7 @@ export interface ImportLedger {
 export const CACHE_VER = 1;
 export const LEDGER_VER = 1;
 
-export const EMPTY_LEDGER: ImportLedger = { v: LEDGER_VER, lastStatuses: [], lastSeen: {}, lastFetchedAt: 0 };
+export const EMPTY_LEDGER: ImportLedger = { v: LEDGER_VER, lastStatuses: ["CURRENT"], lastSeen: {}, lastFetchedAt: 0 };
 
 export const SEARCH_GAP_MS = 2000;
 export const SEARCH_QUERY_GAP_MS = 500;

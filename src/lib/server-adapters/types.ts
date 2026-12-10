@@ -339,6 +339,11 @@ export interface Tracker {
 	username: string | null
 	scoreOptions: string[]
 	statusOptions: { value: number; name: string; animeName: string }[]
+	statusMap: { remoteKey: string; value: number }[]
+	supportsLibraryImport: boolean
+	supportsReadingDates: boolean
+	supportsPrivateTracking: boolean
+	supportedContentTypes: string[]
 }
 
 export interface TrackSearchResult {

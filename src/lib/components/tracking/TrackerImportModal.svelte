@@ -2,9 +2,10 @@
   import { onDestroy } from "svelte";
   import { X, ArrowLeft, CircleNotch, ArrowRight, Check, Warning, Sparkle, DownloadSimple, TrayArrowDown, ArrowsClockwise, Pause, Play, Trash, Books, FilmSlate } from "phosphor-svelte";
   import { tsunagu } from "#lib/server-adapters/tsunagu/index.ts";
-  import Thumbnail from "#lib/components/shared/manga/Thumbnail.svelte";
-  import ExtensionIcon from "#lib/components/extensions/ExtensionIcon.svelte";
-  import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
+import { trackerState } from "#lib/state/trackers.svelte.ts";
+import Thumbnail from "#lib/components/shared/manga/Thumbnail.svelte";
+import ExtensionIcon from "#lib/components/extensions/ExtensionIcon.svelte";
+import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   import { addToast } from "#lib/state/notifications.svelte.ts";
   import { settingsState } from "#lib/state/settings.svelte.ts";
   import { loadLibrary } from "#lib/state/library.svelte.ts";
@@ -15,11 +16,11 @@
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
   import { t, type MessageKey } from "#lib/i18n/index.svelte.ts";
   import {
-    STATUS_KEYS, EMPTY_LEDGER, LEDGER_VER,
+    EMPTY_LEDGER, LEDGER_VER,
     SEARCH_GAP_MS, SEARCH_QUERY_GAP_MS, ANILIST_GAP_MS, SNAPSHOT_TTL_MS, MATCH_THRESHOLD, GOOD_ENOUGH,
   } from "./trackerImport/types";
   import type { Phase, EntryStatus, EntryResult, CachePayload, ImportLedger } from "./trackerImport/types";
-  import { sleep, alStatusToTrack, searchQueries, displayTitle, displaySub, scoreHit, previouslySeenIds } from "./trackerImport/utils";
+  import { sleep, statusToTrack, searchQueries, displayTitle, displaySub, scoreHit, previouslySeenIds } from "./trackerImport/utils";
   import {
     fromCachedMatch, buildCachePayload, hasResumableEntries,
     writeCache, clearCacheStorage, readCache as readCacheStorage,
@@ -43,7 +44,7 @@
   let selectedLang = $state(LANG_ALL);
   let langStripEl: HTMLDivElement | undefined = $state();
   let langStripOverflow = $state(false);
-  let selectedStatuses = $state<string[]>(["CURRENT"]);
+  let selectedStatuses = $state<string[]>([]);
   let dryRun = $state(false);
   let stubImport = $state(false);
   let cancelled = false;
@@ -65,15 +66,28 @@
 
   const isAnime = $derived(importKind === "ANIME");
   const progressWord = $derived(isAnime ? t('trackerImport.epAbbr') : t('trackerImport.chAbbr'));
-  const statusChips = $derived(STATUS_KEYS.map(key => ({
-    key,
-    label: (key === "CURRENT" ? (isAnime ? "trackerImport.statusWatching" : "trackerImport.statusReading")
-      : key === "REPEATING" ? (isAnime ? "trackerImport.statusRewatching" : "trackerImport.statusRereading")
-      : key === "PLANNING" ? "trackerImport.statusPlanning"
-      : key === "COMPLETED" ? "trackerImport.statusCompleted"
-      : key === "PAUSED" ? "trackerImport.statusPaused"
-      : "trackerImport.statusDropped") as MessageKey,
-  })));
+  const tracker = $derived.by(() => trackerState.byKey(trackerKey));
+  const statusOptions = $derived(tracker?.statusOptions ?? []);
+  const statusMap = $derived(tracker?.statusMap ?? []);
+  const allStatusKeys = $derived(statusMap.map(m => m.remoteKey));
+
+  function statusLabelKey(value: number, isAnime: boolean): MessageKey {
+    switch (value) {
+      case 1: return isAnime ? "trackerImport.statusWatching" : "trackerImport.statusReading";
+      case 2: return "trackerImport.statusPlanning";
+      case 3: return "trackerImport.statusCompleted";
+      case 4: return "trackerImport.statusPaused";
+      case 5: return "trackerImport.statusDropped";
+      case 6: return isAnime ? "trackerImport.statusRewatching" : "trackerImport.statusRereading";
+      default: return "trackerImport.statusPlanning";
+    }
+  }
+
+  const statusChips = $derived(statusOptions.map(s => {
+    const mapEntry = statusMap.find(m => m.value === s.value);
+    const key = mapEntry?.remoteKey ?? String(s.value);
+    return { key, value: s.value, label: statusLabelKey(s.value, isAnime) as MessageKey };
+  }));
   const allSources = $derived(installedSources.filter(s => s.contentType === importKind));
   const availableLangs = $derived.by(() => {
     const langs = Array.from(new Set<string>(allSources.map(s => canonicalLang(s.lang)))).sort();
@@ -131,17 +145,25 @@
   const statusCounts = $derived.by(() => {
     const prevAll = new Set(Object.values(ledger.lastSeen).flat());
     const hasHistory = ledger.lastFetchedAt > 0;
+    // Map each remote status key to its canonical value so MAL's "watching"/"reading"
+    // (both canonical value 1) aggregate under the same chip.
+    const remoteToValue = new Map<string, number>();
+    for (const m of statusMap) remoteToValue.set(m.remoteKey.toLowerCase(), m.value);
     const out: Record<string, { left: number; neu: number; total: number }> = {};
-    for (const s of STATUS_KEYS) {
-      const rows = listSnapshot.filter(e => (e.status || "").toUpperCase() === s);
+    for (const s of statusOptions) {
+      const key = String(s.value);
+      const rows = listSnapshot.filter(e => {
+        const v = remoteToValue.get((e.status || "").toLowerCase());
+        return v !== undefined && v === s.value;
+      });
       const left = rows.filter(e => !pulledSet.has(e.remoteId)).length;
       const neu = hasHistory ? rows.filter(e => !prevAll.has(e.remoteId) && !pulledSet.has(e.remoteId)).length : 0;
-      out[s] = { left, neu, total: rows.length };
+      out[key] = { left, neu, total: rows.length };
     }
     return out;
   });
-  const leftoverTotal = $derived(STATUS_KEYS.reduce((n, s) => n + (statusCounts[s]?.left ?? 0), 0));
-  const newTotal = $derived(STATUS_KEYS.reduce((n, s) => n + (statusCounts[s]?.neu ?? 0), 0));
+  const leftoverTotal = $derived(statusOptions.reduce((n, s) => n + (statusCounts[String(s.value)]?.left ?? 0), 0));
+  const newTotal = $derived(statusOptions.reduce((n, s) => n + (statusCounts[String(s.value)]?.neu ?? 0), 0));
   const allMissingSelected = $derived(missingIds.length > 0 && missingIds.every(id => selectedIds.includes(id)));
   const selectedMissing = $derived(selectedIds.filter(id => missingIds.includes(id)).length);
   const assignRows = $derived.by(() => {
@@ -216,7 +238,8 @@
   function rememberSeen(rows: TrackerLibraryEntry[], statuses: string[]) {
     const lastSeen = { ...ledger.lastSeen };
     for (const key of statuses) {
-      lastSeen[key] = rows.filter(e => (e.status || "").toUpperCase() === key).map(e => e.remoteId);
+      const wanted = key.toUpperCase();
+      lastSeen[key] = rows.filter(e => (e.status || "").toUpperCase() === wanted).map(e => e.remoteId);
     }
     persistLedger({ lastSeen, lastFetchedAt: Date.now(), lastStatuses: [...selectedStatuses] });
   }
@@ -239,23 +262,24 @@
 
   async function refreshSnapshot() {
     const kind = importKind;
+    const key = trackerKey;
     snapshotLoading = true;
     const run = (async () => {
       try {
         const [remote, local] = await Promise.all([
-          tsunagu.trackerLibrary(trackerKey, kind, [...STATUS_KEYS]),
+          tsunagu.trackerLibrary(key, kind, [...allStatusKeys]),
           tsunagu.library(kind).catch(() => []),
         ]);
-        if (cancelled || importKind !== kind) return;
+        if (cancelled || importKind !== kind || trackerKey !== key) return;
         listSnapshot = remote;
         snapshotAt = Date.now();
-        pulledIds = local.flatMap(m => (m.trackLinks ?? []).filter(l => l.trackerKey === trackerKey).map(l => l.remoteId));
+        pulledIds = local.flatMap(m => (m.trackLinks ?? []).filter(l => l.trackerKey === key).map(l => l.remoteId));
       } catch {
-        if (cancelled || importKind !== kind) return;
+        if (cancelled || importKind !== kind || trackerKey !== key) return;
         listSnapshot = [];
         snapshotAt = 0;
       } finally {
-        if (importKind === kind) snapshotLoading = false;
+        if (importKind === kind && trackerKey === key) snapshotLoading = false;
       }
     })();
     snapshotTask = run;
@@ -264,11 +288,12 @@
 
   async function loadRemoteList(): Promise<{ rows: TrackerLibraryEntry[]; fromCache: boolean }> {
     const kind = importKind;
+    const key = trackerKey;
     if (snapshotTask) await snapshotTask;
-    if (cancelled || importKind !== kind) return { rows: [], fromCache: true };
+    if (cancelled || importKind !== kind || trackerKey !== key) return { rows: [], fromCache: true };
     if (snapshotIsFresh()) return { rows: snapshotForStatuses(selectedStatuses), fromCache: true };
-    const remote = await tsunagu.trackerLibrary(trackerKey, kind, selectedStatuses);
-    if (cancelled || importKind !== kind) return { rows: remote, fromCache: false };
+    const remote = await tsunagu.trackerLibrary(key, kind, selectedStatuses);
+    if (cancelled || importKind !== kind || trackerKey !== key) return { rows: remote, fromCache: false };
     mergeSnapshot(remote);
     return { rows: remote, fromCache: false };
   }
@@ -309,7 +334,7 @@
     halt = true;
     cancelled = false;
     persistCacheNow();
-    if (listSnapshot.length) rememberSeen(listSnapshot, [...STATUS_KEYS]);
+    if (listSnapshot.length) rememberSeen(listSnapshot, [...allStatusKeys]);
     phase = "pick-target";
   }
 
@@ -317,12 +342,14 @@
     halt = true;
     cancelled = true;
     persistCacheNow();
-    if (listSnapshot.length) rememberSeen(listSnapshot, [...STATUS_KEYS]);
+    if (listSnapshot.length) rememberSeen(listSnapshot, [...allStatusKeys]);
     persistLedger({ lastStatuses: [...selectedStatuses] });
     onClose();
   }
 
   $effect(() => {
+    void trackerKey;
+    void importKind;
     tsunagu.installedExtensions()
       .then(exts => {
         installedSources = exts
@@ -343,11 +370,19 @@
   });
 
   function toggleStatus(key: string) {
-    if (selectedStatuses.includes(key)) {
-      if (selectedStatuses.length === 1) return;
-      selectedStatuses = selectedStatuses.filter(s => s !== key);
+    // Toggle by canonical value: clicking a chip adds/removes every remoteKey
+    // that maps to that value (e.g. MAL's "reading" and "watching" both map to 1).
+    const chip = statusChips.find(c => c.key === key);
+    const value = chip ? chip.value : Number(key);
+    const keysForValue = statusMap
+      .filter(m => m.value === value)
+      .map(m => m.remoteKey);
+    const hasAll = keysForValue.every(k => selectedStatuses.includes(k));
+    if (hasAll) {
+      if (selectedStatuses.length === keysForValue.length) return;
+      selectedStatuses = selectedStatuses.filter(s => !keysForValue.includes(s));
     } else {
-      selectedStatuses = [...selectedStatuses, key];
+      selectedStatuses = [...new Set([...selectedStatuses, ...keysForValue])];
     }
     persistLedger({ lastStatuses: [...selectedStatuses] });
   }
@@ -364,7 +399,7 @@
     snapshotTask = null;
     draft = readCacheStorage(trackerKey, importKind);
     ledger = readLedgerStorage(trackerKey, importKind);
-    selectedStatuses = (!draft && ledger.lastStatuses.length) ? [...ledger.lastStatuses] : ["CURRENT"];
+    selectedStatuses = (!draft && ledger.lastStatuses.length) ? [...ledger.lastStatuses] : [...allStatusKeys];
     if (draft?.statuses.length) selectedStatuses = [...draft.statuses];
   }
 
@@ -621,7 +656,7 @@
     const link = existing ?? await tsunagu.bindTrack(mediaId, trackerKey, entry.remote.remoteId);
     if (!existing) await sleep(ANILIST_GAP_MS);
     await tsunagu.updateTrack(link.id, {
-      status: alStatusToTrack(entry.remote.status),
+      status: statusToTrack(statusMap, entry.remote.status),
       score: entry.remote.score,
       lastChapterRead: entry.remote.progress,
     });
@@ -733,7 +768,7 @@
     const blob = new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `anilist-import-${trackerKey}-${importKind}-failed.json`;
+    a.download = `tracker-import-${trackerKey}-${importKind}-failed.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -803,16 +838,17 @@
             </div>
             <div class="status-chips">
               {#each statusChips as s}
+                {@const counts = statusCounts[String(s.value)]}
                 <button
                   class="status-chip"
                   class:status-chip-active={selectedStatuses.includes(s.key)}
                   onclick={() => toggleStatus(s.key)}
                 >
                   {t(s.label)}
-                  {#if statusCounts[s.key]?.neu}
-                    <span class="chip-badge chip-badge-new">{t('trackerImport.chipNew', { left: statusCounts[s.key].left, count: statusCounts[s.key].neu })}</span>
-                  {:else if statusCounts[s.key]?.left}
-                    <span class="chip-badge">{statusCounts[s.key].left}</span>
+                  {#if counts?.neu}
+                    <span class="chip-badge chip-badge-new">{t('trackerImport.chipNew', { left: counts.left, count: counts.neu })}</span>
+                  {:else if counts?.left}
+                    <span class="chip-badge">{counts.left}</span>
                   {/if}
                 </button>
               {/each}
@@ -822,7 +858,7 @@
             {:else if listSnapshot.length > 0}
               <p class="list-hint">
                 {t('trackerImport.notInLibrary', { count: leftoverTotal })}
-                {#if newTotal > 0} · {t('trackerImport.newOnAniList', { count: newTotal })}{/if}
+                {#if newTotal > 0} · {t('trackerImport.newOnTracker', { count: newTotal, tracker: trackerName })}{/if}
                 {#if ledger.lastFetchedAt}
                   · {t('trackerImport.lastSync', { date: new Date(ledger.lastFetchedAt).toLocaleDateString() })}
                 {/if}

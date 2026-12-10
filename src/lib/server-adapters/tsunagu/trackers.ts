@@ -1,7 +1,7 @@
 import { gql, baseUrl, allLibraryPages } from './gql'
 import type { Tracker, TrackSearchResult, TrackLink, ContentType, TrackerLibraryEntry } from '#lib/server-adapters/types.ts'
 
-const TRACKER_FIELDS = `key name configured isLoggedIn authUrl iconUrl username scoreOptions statusOptions { value name animeName }`
+const TRACKER_FIELDS = `key name configured isLoggedIn authUrl iconUrl username scoreOptions statusOptions { value name animeName } statusMap { remoteKey value } supportsLibraryImport supportsReadingDates supportsPrivateTracking supportedContentTypes`
 const LINK_FIELDS = `
 	id mediaId trackerKey remoteId title url
 	status statusName lastChapterRead totalChapters score

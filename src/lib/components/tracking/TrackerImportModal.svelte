@@ -86,7 +86,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   const statusChips = $derived(statusOptions.map(s => {
     const mapEntry = statusMap.find(m => m.value === s.value);
     const key = mapEntry?.remoteKey ?? String(s.value);
-    return { key, label: statusLabelKey(s.value, isAnime) as MessageKey };
+    return { key, value: s.value, label: statusLabelKey(s.value, isAnime) as MessageKey };
   }));
   const allSources = $derived(installedSources.filter(s => s.contentType === importKind));
   const availableLangs = $derived.by(() => {
@@ -145,17 +145,25 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   const statusCounts = $derived.by(() => {
     const prevAll = new Set(Object.values(ledger.lastSeen).flat());
     const hasHistory = ledger.lastFetchedAt > 0;
+    // Map each remote status key to its canonical value so MAL's "watching"/"reading"
+    // (both canonical value 1) aggregate under the same chip.
+    const remoteToValue = new Map<string, number>();
+    for (const m of statusMap) remoteToValue.set(m.remoteKey.toLowerCase(), m.value);
     const out: Record<string, { left: number; neu: number; total: number }> = {};
-    for (const s of allStatusKeys) {
-      const rows = listSnapshot.filter(e => (e.status || "").toUpperCase() === s.toUpperCase());
+    for (const s of statusOptions) {
+      const key = String(s.value);
+      const rows = listSnapshot.filter(e => {
+        const v = remoteToValue.get((e.status || "").toLowerCase());
+        return v !== undefined && v === s.value;
+      });
       const left = rows.filter(e => !pulledSet.has(e.remoteId)).length;
       const neu = hasHistory ? rows.filter(e => !prevAll.has(e.remoteId) && !pulledSet.has(e.remoteId)).length : 0;
-      out[s] = { left, neu, total: rows.length };
+      out[key] = { left, neu, total: rows.length };
     }
     return out;
   });
-  const leftoverTotal = $derived(allStatusKeys.reduce((n, s) => n + (statusCounts[s]?.left ?? 0), 0));
-  const newTotal = $derived(allStatusKeys.reduce((n, s) => n + (statusCounts[s]?.neu ?? 0), 0));
+  const leftoverTotal = $derived(statusOptions.reduce((n, s) => n + (statusCounts[String(s.value)]?.left ?? 0), 0));
+  const newTotal = $derived(statusOptions.reduce((n, s) => n + (statusCounts[String(s.value)]?.neu ?? 0), 0));
   const allMissingSelected = $derived(missingIds.length > 0 && missingIds.every(id => selectedIds.includes(id)));
   const selectedMissing = $derived(selectedIds.filter(id => missingIds.includes(id)).length);
   const assignRows = $derived.by(() => {
@@ -362,11 +370,19 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   });
 
   function toggleStatus(key: string) {
-    if (selectedStatuses.includes(key)) {
-      if (selectedStatuses.length === 1) return;
-      selectedStatuses = selectedStatuses.filter(s => s !== key);
+    // Toggle by canonical value: clicking a chip adds/removes every remoteKey
+    // that maps to that value (e.g. MAL's "reading" and "watching" both map to 1).
+    const chip = statusChips.find(c => c.key === key);
+    const value = chip ? chip.value : Number(key);
+    const keysForValue = statusMap
+      .filter(m => m.value === value)
+      .map(m => m.remoteKey);
+    const hasAll = keysForValue.every(k => selectedStatuses.includes(k));
+    if (hasAll) {
+      if (selectedStatuses.length === keysForValue.length) return;
+      selectedStatuses = selectedStatuses.filter(s => !keysForValue.includes(s));
     } else {
-      selectedStatuses = [...selectedStatuses, key];
+      selectedStatuses = [...new Set([...selectedStatuses, ...keysForValue])];
     }
     persistLedger({ lastStatuses: [...selectedStatuses] });
   }
@@ -822,16 +838,17 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
             </div>
             <div class="status-chips">
               {#each statusChips as s}
+                {@const counts = statusCounts[String(s.value)]}
                 <button
                   class="status-chip"
                   class:status-chip-active={selectedStatuses.includes(s.key)}
                   onclick={() => toggleStatus(s.key)}
                 >
                   {t(s.label)}
-                  {#if statusCounts[s.key]?.neu}
-                    <span class="chip-badge chip-badge-new">{t('trackerImport.chipNew', { left: statusCounts[s.key].left, count: statusCounts[s.key].neu })}</span>
-                  {:else if statusCounts[s.key]?.left}
-                    <span class="chip-badge">{statusCounts[s.key].left}</span>
+                  {#if counts?.neu}
+                    <span class="chip-badge chip-badge-new">{t('trackerImport.chipNew', { left: counts.left, count: counts.neu })}</span>
+                  {:else if counts?.left}
+                    <span class="chip-badge">{counts.left}</span>
                   {/if}
                 </button>
               {/each}

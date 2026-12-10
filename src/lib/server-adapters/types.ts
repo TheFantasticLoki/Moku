@@ -340,6 +340,7 @@ export interface Tracker {
 	scoreOptions: string[]
 	statusOptions: { value: number; name: string; animeName: string }[]
 	statusMap: { remoteKey: string; value: number }[]
+	supportsLibraryImport: boolean
 }
 
 export interface TrackSearchResult {

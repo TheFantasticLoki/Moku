@@ -127,9 +127,11 @@
 
             {:else if tr.isLoggedIn}
               <div class="trk-actions">
-                <button class="s-btn s-btn-accent" onclick={() => (importKey = tr.key)}>
-                  <TrayArrowDown size={12} weight="light" /> {t("settings.tracking.importFrom", { name: tr.name })}
-                </button>
+                {#if tr.supportsLibraryImport}
+                  <button class="s-btn s-btn-accent" onclick={() => (importKey = tr.key)}>
+                    <TrayArrowDown size={12} weight="light" /> {t("settings.tracking.importFrom", { name: tr.name })}
+                  </button>
+                {/if}
                 <button class="s-btn s-btn-danger" disabled={busy[tr.key]} onclick={() => disconnect(tr.key)}>
                   <LinkBreak size={12} weight="light" /> {t("settings.tracking.disconnect")}
                 </button>

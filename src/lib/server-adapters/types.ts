@@ -343,6 +343,7 @@ export interface Tracker {
 	supportsLibraryImport: boolean
 	supportsReadingDates: boolean
 	supportsPrivateTracking: boolean
+	supportedContentTypes: string[]
 }
 
 export interface TrackSearchResult {

@@ -362,6 +362,7 @@ export interface TrackerLibraryEntry {
 	title: string
 	titleRomaji: string | null
 	titleEnglish: string | null
+	aliases: string[] | null
 	status: string
 	progress: number
 	score: number

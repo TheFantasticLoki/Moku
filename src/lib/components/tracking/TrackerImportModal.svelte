@@ -20,7 +20,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     SEARCH_GAP_MS, SEARCH_QUERY_GAP_MS, ANILIST_GAP_MS, SNAPSHOT_TTL_MS, MATCH_THRESHOLD, GOOD_ENOUGH,
   } from "./trackerImport/types";
   import type { Phase, EntryStatus, EntryResult, CachePayload, ImportLedger } from "./trackerImport/types";
-  import { sleep, statusToTrack, searchQueries, displayTitle, displaySub, scoreHit, previouslySeenIds } from "./trackerImport/utils";
+  import { sleep, statusToTrack, searchQueries, displayTitle, displaySub, displaySubFallback, scoreHit, previouslySeenIds, matchLocalLibrary } from "./trackerImport/utils";
   import {
     fromCachedMatch, buildCachePayload, hasResumableEntries,
     writeCache, clearCacheStorage, readCache as readCacheStorage,
@@ -486,14 +486,26 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     const seen = previouslySeenIds(ledger);
     const hasHistory = ledger.lastFetchedAt > 0;
 
-    entries = remote.map(r => ({
-      remote: r,
-      match: null,
-      similarity: mode === "stub" ? 1 : 0,
-      status: alreadyByRemote.has(r.remoteId) ? "already" : mode === "stub" ? "found" : "pending",
-      sourceId: mode === "search" ? target?.id ?? null : null,
-      fresh: hasHistory && !seen.has(r.remoteId) && !alreadyByRemote.has(r.remoteId),
-    }));
+    // Build a set of local library entry IDs that match a remote entry by title
+    // (even without a track link), so they show as "already" instead of "pending".
+    const alreadyByTitle = new Set<string>();
+    for (const r of remote) {
+      if (alreadyByRemote.has(r.remoteId)) continue;
+      const match = matchLocalLibrary(r, local);
+      if (match) alreadyByTitle.add(r.remoteId);
+    }
+
+    entries = remote.map(r => {
+      const already = alreadyByRemote.has(r.remoteId) || alreadyByTitle.has(r.remoteId);
+      return {
+        remote: r,
+        match: null,
+        similarity: mode === "stub" ? 1 : 0,
+        status: already ? "already" : mode === "stub" ? "found" : "pending",
+        sourceId: mode === "search" ? target?.id ?? null : null,
+        fresh: hasHistory && !seen.has(r.remoteId) && !already,
+      };
+    });
     entries.sort((a, b) => {
       if (a.status === "already" && b.status !== "already") return 1;
       if (b.status === "already" && a.status !== "already") return -1;
@@ -1024,8 +1036,8 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                   <span class="entry-done">{dryRun ? t('trackerImport.wouldImport') : t('trackerImport.imported')}</span>
                 {:else if entry.status === "failed"}
                   <span class="entry-fail">{entry.error ?? t('trackerImport.failed')}</span>
-                {:else if !displaySub(entry.remote)}
-                  <span class="entry-searching">{entry.remote.status} · {progressWord} {entry.remote.progress}</span>
+                {:else if displaySubFallback(entry.remote, progressWord)}
+                  <span class="entry-searching">{displaySubFallback(entry.remote, progressWord)}</span>
                 {/if}
               </div>
               <div class="entry-status">

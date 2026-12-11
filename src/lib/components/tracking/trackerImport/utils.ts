@@ -1,5 +1,7 @@
+import type { LibraryEntry } from "#lib/server-adapters/types.ts";
 import type { TrackerLibraryEntry } from "#lib/server-adapters/types.ts";
 import type { ImportLedger } from "./types";
+import { MATCH_THRESHOLD } from "./types";
 
 export function sleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -25,7 +27,7 @@ export function statusToTrack(statusMap: { remoteKey: string; value: number }[],
 
 export function searchQueries(remote: TrackerLibraryEntry): string[] {
   const out: string[] = [];
-  for (const t of [remote.titleEnglish, remote.titleRomaji, remote.title]) {
+  for (const t of [remote.titleEnglish, remote.titleRomaji, remote.title, ...(remote.aliases ?? [])]) {
     const s = (t ?? "").trim();
     if (s && !out.includes(s)) out.push(s);
   }
@@ -43,6 +45,16 @@ export function displaySub(remote: TrackerLibraryEntry): string | null {
   return null;
 }
 
+/** Returns the remote status text only when there is no alternate title to show.
+ * Used as a fallback so the entry row isn't blank, but never as a substitute for
+ * an actual alternate title. */
+export function displaySubFallback(remote: TrackerLibraryEntry, progressWord: string): string | null {
+  if (displaySub(remote)) return null;
+  const status = (remote.status ?? "").trim();
+  if (!status) return null;
+  return `${status} · ${progressWord} ${remote.progress}`;
+}
+
 export function scoreHit(remote: TrackerLibraryEntry, resultTitle: string): number {
   let best = 0;
   for (const q of searchQueries(remote)) {
@@ -54,4 +66,28 @@ export function scoreHit(remote: TrackerLibraryEntry, resultTitle: string): numb
 
 export function previouslySeenIds(ledger: ImportLedger): Set<string> {
   return new Set(Object.values(ledger.lastSeen).flat());
+}
+
+/** Match a remote tracker entry against local library entries by title similarity.
+ * Returns the best matching local entry and its similarity score, or null if no
+ * match exceeds the threshold. */
+export function matchLocalLibrary(
+  remote: TrackerLibraryEntry,
+  local: LibraryEntry[],
+  threshold: number = MATCH_THRESHOLD,
+): { entry: LibraryEntry; similarity: number } | null {
+  let best: { entry: LibraryEntry; similarity: number } | null = null;
+  for (const m of local) {
+    const candidates = [m.title, ...(m.names ?? []).map(n => n.name), ...(m.sources ?? []).map(s => s.title)];
+    for (const c of candidates) {
+      const s = scoreHit(remote, c);
+      if (s > (best?.similarity ?? 0)) {
+        best = { entry: m, similarity: s };
+      }
+      if (s >= 1.0) break;
+    }
+    if (best && best.similarity >= 1.0) break;
+  }
+  if (best && best.similarity >= threshold) return best;
+  return null;
 }

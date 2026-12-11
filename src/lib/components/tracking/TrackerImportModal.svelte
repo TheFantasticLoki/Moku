@@ -10,7 +10,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   import { settingsState } from "#lib/state/settings.svelte.ts";
   import { loadLibrary } from "#lib/state/library.svelte.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
-  import type { ContentType, TrackerLibraryEntry } from "#lib/server-adapters/types.ts";
+  import type { ContentType, LibraryEntry, TrackerLibraryEntry } from "#lib/server-adapters/types.ts";
   import { toBrowseManga, toSource } from "#lib/components/browse/lib/searchFilter.ts";
   import { sourceErrorLabel } from "#lib/core/sourceErrors.ts";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
@@ -141,6 +141,10 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   const missingEntries = $derived(entries.filter(e => e.status === "no-match" || e.status === "searching" || e.status === "pending"));
   const missingIds = $derived(missingEntries.map(e => e.remote.remoteId));
   const pendingCount = $derived(entries.filter(e => e.status === "pending").length);
+  // Entries that match an existing local library entry but lack a tracker link;
+  // these will be bound to the existing entry rather than imported as new.
+  const libraryBoundCount = $derived(entries.filter(e => e.status === "already" && !!e.libraryMatch).length);
+  const libraryLinkedCount = $derived(entries.filter(e => e.status === "already" && !e.libraryMatch).length);
   const pulledSet = $derived(new Set(pulledIds));
   const statusCounts = $derived.by(() => {
     const prevAll = new Set(Object.values(ledger.lastSeen).flat());
@@ -305,6 +309,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     entries = p.entries.map(e => ({
       remote: e.remote,
       match: fromCachedMatch(e.match),
+      libraryMatch: null,
       similarity: e.similarity,
       status: e.status === "searching" ? "pending" : e.status,
       sourceId: e.sourceId,
@@ -486,20 +491,22 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     const seen = previouslySeenIds(ledger);
     const hasHistory = ledger.lastFetchedAt > 0;
 
-    // Build a set of local library entry IDs that match a remote entry by title
+    // Build a map of remoteId -> local library entry that matches by title
     // (even without a track link), so they show as "already" instead of "pending".
-    const alreadyByTitle = new Set<string>();
+    const libraryMatchByRemote = new Map<string, LibraryEntry>();
     for (const r of remote) {
       if (alreadyByRemote.has(r.remoteId)) continue;
       const match = matchLocalLibrary(r, local);
-      if (match) alreadyByTitle.add(r.remoteId);
+      if (match) libraryMatchByRemote.set(r.remoteId, match.entry);
     }
 
     entries = remote.map(r => {
-      const already = alreadyByRemote.has(r.remoteId) || alreadyByTitle.has(r.remoteId);
+      const libraryMatch = libraryMatchByRemote.get(r.remoteId) ?? null;
+      const already = alreadyByRemote.has(r.remoteId) || !!libraryMatch;
       return {
         remote: r,
         match: null,
+        libraryMatch,
         similarity: mode === "stub" ? 1 : 0,
         status: already ? "already" : mode === "stub" ? "found" : "pending",
         sourceId: mode === "search" ? target?.id ?? null : null,
@@ -642,6 +649,12 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   // Safe to run again for an entry that partly imported before (a retry, or a resumed draft): a stub that
   // already exists or a link already bound to this remote entry is reused, not created a second time.
   async function importOne(entry: EntryResult) {
+    // If the remote entry matches an existing local library entry but lacks a
+    // tracker link, bind the track to that entry instead of creating a stub.
+    if (!entry.sourceId && entry.libraryMatch) {
+      await bindToLibrary(entry);
+      return;
+    }
     if (!entry.sourceId) {
       if (pulledSet.has(entry.remote.remoteId)) return;
       await tsunagu.createTrackerStub(
@@ -666,6 +679,23 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
           ?.find(l => l.trackerKey === trackerKey && l.remoteId === entry.remote.remoteId)
       : undefined;
     const link = existing ?? await tsunagu.bindTrack(mediaId, trackerKey, entry.remote.remoteId);
+    if (!existing) await sleep(ANILIST_GAP_MS);
+    await tsunagu.updateTrack(link.id, {
+      status: statusToTrack(statusMap, entry.remote.status),
+      score: entry.remote.score,
+      lastChapterRead: entry.remote.progress,
+    });
+    if (!pulledIds.includes(entry.remote.remoteId)) pulledIds = [...pulledIds, entry.remote.remoteId];
+  }
+
+  /** Bind a tracker link to an existing local library entry that matches the
+   * remote tracker entry by title, so the user doesn't get a duplicate entry
+   * in their library. */
+  async function bindToLibrary(entry: EntryResult) {
+    const lib = entry.libraryMatch;
+    if (!lib) throw new Error(t('trackerImport.noLibraryMatchError'));
+    const existing = lib.trackLinks?.find(l => l.trackerKey === trackerKey && l.remoteId === entry.remote.remoteId);
+    const link = existing ?? await tsunagu.bindTrack(lib.id, trackerKey, entry.remote.remoteId);
     if (!existing) await sleep(ANILIST_GAP_MS);
     await tsunagu.updateTrack(link.id, {
       status: statusToTrack(statusMap, entry.remote.status),
@@ -705,7 +735,9 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   }
 
   async function startImport() {
-    const toImport = entries.filter(e => e.status === "found" && (e.match || !e.sourceId));
+    const toImport = entries.filter(
+      e => (e.status === "found" && (e.match || !e.sourceId)) || (e.status === "already" && !!e.libraryMatch),
+    );
     if (toImport.length === 0) {
       phase = (noMatchCount > 0 || pendingCount > 0 || failedCount > 0) ? "assign" : "done";
       return;
@@ -871,6 +903,8 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
               <p class="list-hint">
                 {t('trackerImport.notInLibrary', { count: leftoverTotal })}
                 {#if newTotal > 0} · {t('trackerImport.newOnTracker', { count: newTotal, tracker: trackerName })}{/if}
+                {#if libraryBoundCount > 0} · {t('trackerImport.libraryBound', { count: libraryBoundCount })}{/if}
+                {#if libraryLinkedCount > 0} · {t('trackerImport.libraryLinked', { count: libraryLinkedCount })}{/if}
                 {#if ledger.lastFetchedAt}
                   · {t('trackerImport.lastSync', { date: new Date(ledger.lastFetchedAt).toLocaleDateString() })}
                 {/if}

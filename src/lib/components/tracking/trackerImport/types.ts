@@ -1,5 +1,5 @@
 import type { Manga } from "#lib/types/index.ts";
-import type { ContentType, TrackerLibraryEntry } from "#lib/server-adapters/types.ts";
+import type { ContentType, LibraryEntry, TrackerLibraryEntry } from "#lib/server-adapters/types.ts";
 
 export type Phase = "pick-target" | "matching" | "assign" | "importing" | "done";
 export type EntryStatus = "pending" | "searching" | "found" | "no-match" | "already" | "skipped" | "imported" | "failed";
@@ -7,6 +7,7 @@ export type EntryStatus = "pending" | "searching" | "found" | "no-match" | "alre
 export interface EntryResult {
   remote: TrackerLibraryEntry;
   match: Manga | null;
+  libraryMatch: LibraryEntry | null;
   similarity: number;
   status: EntryStatus;
   sourceId: string | null;

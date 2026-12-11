@@ -91,3 +91,17 @@ export function matchLocalLibrary(
   if (best && best.similarity >= threshold) return best;
   return null;
 }
+
+/** Count how many remote entries match local library entries by title similarity
+ * (even without a track link). Returns { matched, unmatched }. */
+export function countLocalMatches(
+  remote: TrackerLibraryEntry[],
+  local: LibraryEntry[],
+  threshold: number = MATCH_THRESHOLD,
+): { matched: number; unmatched: number } {
+  let matched = 0;
+  for (const r of remote) {
+    if (matchLocalLibrary(r, local, threshold)) matched++;
+  }
+  return { matched, unmatched: remote.length - matched };
+}

@@ -10,7 +10,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   import { settingsState } from "#lib/state/settings.svelte.ts";
   import { loadLibrary } from "#lib/state/library.svelte.ts";
   import type { Manga, Source } from "#lib/types/index.ts";
-  import type { ContentType, LibraryEntry, TrackerLibraryEntry } from "#lib/server-adapters/types.ts";
+  import type { ContentType, LibraryEntry, TrackerLibraryEntry, TrackerLibraryImportStats } from "#lib/server-adapters/types.ts";
   import { toBrowseManga, toSource } from "#lib/components/browse/lib/searchFilter.ts";
   import { sourceErrorLabel } from "#lib/core/sourceErrors.ts";
   import { canonicalLang, langBadge, LANG_ALL } from "#lib/core/lang.ts";
@@ -54,10 +54,13 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   let draft: CachePayload | null = $state(null);
   let ledger: ImportLedger = $state({ ...EMPTY_LEDGER });
   let listSnapshot: TrackerLibraryEntry[] = $state([]);
+  let importStats: TrackerLibraryImportStats | null = $state(null);
   let snapshotLoading = $state(false);
   let snapshotAt = 0;
   let snapshotTask: Promise<void> | null = null;
   let pulledIds: string[] = $state([]);
+  let bindMode: "auto" | "exclude" = $state("auto");
+  let hoveredEntry: { entry: EntryResult; idx: number } | null = $state(null);
 
   let entries: EntryResult[] = $state([]);
   let searchProgress = $state({ done: 0, total: 0 });
@@ -141,10 +144,6 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   const missingEntries = $derived(entries.filter(e => e.status === "no-match" || e.status === "searching" || e.status === "pending"));
   const missingIds = $derived(missingEntries.map(e => e.remote.remoteId));
   const pendingCount = $derived(entries.filter(e => e.status === "pending").length);
-  // Entries that match an existing local library entry but lack a tracker link;
-  // these will be bound to the existing entry rather than imported as new.
-  const libraryBoundCount = $derived(entries.filter(e => e.status === "already" && !!e.libraryMatch).length);
-  const libraryLinkedCount = $derived(entries.filter(e => e.status === "already" && !e.libraryMatch).length);
   const pulledSet = $derived(new Set(pulledIds));
   const statusCounts = $derived.by(() => {
     const prevAll = new Set(Object.values(ledger.lastSeen).flat());
@@ -270,17 +269,20 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     snapshotLoading = true;
     const run = (async () => {
       try {
-        const [remote, local] = await Promise.all([
+        const [remote, local, stats] = await Promise.all([
           tsunagu.trackerLibrary(key, kind, [...allStatusKeys]),
           tsunagu.library(kind).catch(() => []),
+          tsunagu.trackerLibraryImportStats(key, kind, [...allStatusKeys]).catch(() => null),
         ]);
         if (cancelled || importKind !== kind || trackerKey !== key) return;
         listSnapshot = remote;
+        importStats = stats;
         snapshotAt = Date.now();
         pulledIds = local.flatMap(m => (m.trackLinks ?? []).filter(l => l.trackerKey === key).map(l => l.remoteId));
       } catch {
         if (cancelled || importKind !== kind || trackerKey !== key) return;
         listSnapshot = [];
+        importStats = null;
         snapshotAt = 0;
       } finally {
         if (importKind === kind && trackerKey === key) snapshotLoading = false;
@@ -650,8 +652,9 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   // already exists or a link already bound to this remote entry is reused, not created a second time.
   async function importOne(entry: EntryResult) {
     // If the remote entry matches an existing local library entry but lacks a
-    // tracker link, bind the track to that entry instead of creating a stub.
-    if (!entry.sourceId && entry.libraryMatch) {
+    // tracker link, bind the track to that entry instead of creating a stub —
+    // unless bind mode is "exclude", in which case we import as new.
+    if (!entry.sourceId && entry.libraryMatch && bindMode === "auto") {
       await bindToLibrary(entry);
       return;
     }
@@ -901,14 +904,35 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
               <p class="list-hint">{t('trackerImport.checkingLists')}</p>
             {:else if listSnapshot.length > 0}
               <p class="list-hint">
-                {t('trackerImport.notInLibrary', { count: leftoverTotal })}
-                {#if newTotal > 0} · {t('trackerImport.newOnTracker', { count: newTotal, tracker: trackerName })}{/if}
-                {#if libraryBoundCount > 0} · {t('trackerImport.libraryBound', { count: libraryBoundCount })}{/if}
-                {#if libraryLinkedCount > 0} · {t('trackerImport.libraryLinked', { count: libraryLinkedCount })}{/if}
+                {#if importStats?.notInLibraryCount}
+                  {t('trackerImport.notInLibrary', { count: importStats.notInLibraryCount })}
+                {/if}
+                {#if importStats?.inLibraryCount}
+                  · {t('trackerImport.inLibrary', { count: importStats.inLibraryCount })}
+                  {#if importStats.linkedCount > 0} · {t('trackerImport.libraryLinked', { count: importStats.linkedCount })}{/if}
+                  {#if importStats.unlinkedCount > 0} · {t('trackerImport.libraryBound', { count: importStats.unlinkedCount })}{/if}
+                {/if}
                 {#if ledger.lastFetchedAt}
                   · {t('trackerImport.lastSync', { date: new Date(ledger.lastFetchedAt).toLocaleDateString() })}
                 {/if}
               </p>
+              <div class="bind-mode">
+                <span class="bind-mode-label">{t('trackerImport.bindModeLabel')}</span>
+                <button
+                  class="bind-mode-btn"
+                  class:bind-mode-active={bindMode === "auto"}
+                  onclick={() => bindMode = "auto"}
+                >
+                  {t('trackerImport.bindAuto')}
+                </button>
+                <button
+                  class="bind-mode-btn"
+                  class:bind-mode-active={bindMode === "exclude"}
+                  onclick={() => bindMode = "exclude"}
+                >
+                  {t('trackerImport.bindExclude')}
+                </button>
+              </div>
             {/if}
 
             <div class="phase-label-row">
@@ -1036,8 +1060,8 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
         </div>
 
         <div class="entry-list">
-          {#each entries as entry}
-            <div class="entry-row" class:entry-imported={entry.status === "imported"} class:entry-failed={entry.status === "failed"} class:entry-already={entry.status === "already"}>
+          {#each entries as entry, idx}
+            <div class="entry-row" class:entry-imported={entry.status === "imported"} class:entry-failed={entry.status === "failed"} class:entry-already={entry.status === "already"} role="button" tabindex={0} aria-label={t('trackerImport.entryAriaLabel', { title: displayTitle(entry.remote) })} onmouseenter={() => hoveredEntry = { entry, idx }} onmouseleave={() => hoveredEntry = null}>
               <div class="entry-cover-wrap">
                 <Thumbnail src={entry.remote.coverUrl ?? ""} alt={displayTitle(entry.remote)} class="entry-cover" />
               </div>
@@ -1055,6 +1079,9 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                     {entry.match.title}
                     <span class="entry-sim">{Math.round(entry.similarity * 100)}%</span>
                     <span class="entry-prog">{progressWord} {entry.remote.progress}</span>
+                    <button class="entry-exclude-btn" onclick={() => excludeEntry(idx)} title={t('trackerImport.skipTitle')}>
+                      <X size={10} weight="bold" />
+                    </button>
                   </span>
                 {:else if entry.status === "found"}
                   <span class="entry-match">{t('trackerImport.libraryStub', { unit: progressWord, progress: entry.remote.progress })}</span>
@@ -1084,7 +1111,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                 {:else if entry.status === "imported"}
                   <Check size={13} weight="bold" style="color:var(--color-success)" />
                 {:else if entry.status === "failed"}
-                  <Warning size={13} weight="light" style="color:var(--color-error)" />
+                  <Warning size={13} weight="light" style="color:var(--color-error)" tabindex={-1} aria-label={entry.error ?? t('trackerImport.failed')} />
                 {:else if entry.status === "already"}
                   <Check size={13} weight="light" style="color:var(--text-faint)" />
                 {/if}
@@ -1092,6 +1119,59 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
             </div>
           {/each}
         </div>
+        {#if hoveredEntry}
+          <div class="entry-detail">
+            <div class="entry-detail-head">
+              <span class="entry-detail-label">{t('trackerImport.detailTracker')}</span>
+              <span class="entry-detail-label">{t('trackerImport.detailSource')}</span>
+            </div>
+            <div class="entry-detail-bodies">
+              <div class="entry-detail-body">
+                <div class="entry-detail-cover">
+                  <Thumbnail src={hoveredEntry.entry.remote.coverUrl ?? ""} alt={displayTitle(hoveredEntry.entry.remote)} class="entry-detail-cover-img" />
+                </div>
+                <div class="entry-detail-text">
+                  <div class="entry-detail-title">{displayTitle(hoveredEntry.entry.remote)}</div>
+                  {#if hoveredEntry.entry.remote.titleRomaji}
+                    <div class="entry-detail-sub">{hoveredEntry.entry.remote.titleRomaji}</div>
+                  {/if}
+                  {#if hoveredEntry.entry.remote.titleEnglish && hoveredEntry.entry.remote.titleEnglish !== hoveredEntry.entry.remote.title}
+                    <div class="entry-detail-sub">{hoveredEntry.entry.remote.titleEnglish}</div>
+                  {/if}
+                  {#if hoveredEntry.entry.remote.aliases?.length}
+                    <div class="entry-detail-aliases">
+                      <span class="entry-detail-alias-label">{t('trackerImport.detailAliases')}:</span>
+                      {#each hoveredEntry.entry.remote.aliases as alias}
+                        <span class="entry-detail-alias">{alias}</span>
+                      {/each}
+                    </div>
+                  {/if}
+                  <div class="entry-detail-meta">
+                    <span>{t('trackerImport.detailRemoteId')} {hoveredEntry.entry.remote.remoteId}</span>
+                    <span>{t('trackerImport.detailStatus')} {hoveredEntry.entry.remote.status}</span>
+                    <span>{t('trackerImport.detailProgress')} {hoveredEntry.entry.remote.progress}</span>
+                  </div>
+                </div>
+              </div>
+              {#if hoveredEntry.entry.match}
+                <div class="entry-detail-body">
+                  <div class="entry-detail-cover">
+                    <Thumbnail src={hoveredEntry.entry.match.thumbnailUrl} alt={hoveredEntry.entry.match.title} class="entry-detail-cover-img" />
+                  </div>
+                  <div class="entry-detail-text">
+                    <div class="entry-detail-title">{hoveredEntry.entry.match.title}</div>
+                    {#if hoveredEntry.entry.match.author}
+                      <div class="entry-detail-sub">{hoveredEntry.entry.match.author}</div>
+                    {/if}
+                    {#if hoveredEntry.entry.match.description}
+                      <div class="entry-detail-desc">{hoveredEntry.entry.match.description}</div>
+                    {/if}
+                  </div>
+                </div>
+              {/if}
+            </div>
+          </div>
+        {/if}
 
       {:else if phase === "assign"}
         <div class="assign-summary">
@@ -1149,7 +1229,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
             </thead>
             <tbody>
               {#each assignRows as { e: entry, idx } (entry.remote.remoteId)}
-                <tr class:row-ok={entry.status === "found" || entry.status === "imported"}>
+                <tr class:row-ok={entry.status === "found" || entry.status === "imported"} onmouseenter={() => hoveredEntry = { entry, idx }} onmouseleave={() => hoveredEntry = null}>
                   <td class="col-check">
                     {#if entry.status === "no-match" || entry.status === "searching" || entry.status === "pending"}
                       <input
@@ -1166,6 +1246,11 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                         <div class="entry-cover-wrap">
                           <Thumbnail src={entry.remote.coverUrl ?? ""} alt={displayTitle(entry.remote)} class="entry-cover" />
                         </div>
+                        {#if entry.match && (entry.status === "found" || entry.status === "imported")}
+                          <div class="entry-cover-match">
+                            <Thumbnail src={entry.match.thumbnailUrl} alt={entry.match.title} class="entry-match-cover" />
+                          </div>
+                        {/if}
                         <div class="entry-info">
                           <span class="entry-title">
                             <span class="entry-title-text">{displayTitle(entry.remote)}</span>
@@ -1208,11 +1293,9 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                         {:else if entry.status === "found"}
                           <Check size={13} weight="bold" style="color:var(--color-success)" />
                           <span class="entry-done">{stubImport ? t('trackerImport.ready') : t('trackerImport.matched')}</span>
-                          {#if stubImport}
-                            <button class="entry-exclude-btn" onclick={() => excludeEntry(idx)} title={t('trackerImport.skipTitle')}>
-                              <X size={10} weight="bold" />
-                            </button>
-                          {/if}
+                          <button class="entry-exclude-btn" onclick={() => excludeEntry(idx)} title={t('trackerImport.skipTitle')}>
+                            <X size={10} weight="bold" />
+                          </button>
                         {:else if entry.status === "imported"}
                           <Check size={13} weight="bold" style="color:var(--color-success)" />
                           <span class="entry-done">{t('trackerImport.imported')}</span>
@@ -1341,6 +1424,12 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   .chip-badge-new { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
   .list-hint { margin: 0; padding: 0 var(--sp-4) var(--sp-2); font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
 
+  .bind-mode { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); border-top: 1px solid var(--border-dim); }
+  .bind-mode-label { font-size: var(--text-2xs); color: var(--text-secondary); white-space: nowrap; }
+  .bind-mode-btn { font-size: var(--text-2xs); padding: 2px 8px; border-radius: var(--radius-sm); border: 1px solid var(--border-dim); background: none; color: var(--text-faint); cursor: pointer; white-space: nowrap; transition: color var(--t-base), border-color var(--t-base), background var(--t-base); }
+  .bind-mode-btn:hover { color: var(--text-muted); background: var(--bg-raised); }
+  .bind-mode-active { color: var(--accent-fg); border-color: var(--accent-dim); background: var(--accent-muted); }
+
   .src-lang-bar { display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-2); border-bottom: 1px solid var(--border-dim); flex-shrink: 0; }
   .src-lang-nav { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: var(--radius-sm); border: 1px solid var(--border-dim); background: none; color: var(--text-faint); font-size: 15px; line-height: 1; cursor: pointer; transition: color var(--t-base), background var(--t-base); }
   .src-lang-nav:hover { color: var(--text-muted); background: var(--bg-raised); }
@@ -1389,7 +1478,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   .entry-imported { opacity: 0.5; }
   .entry-already { opacity: 0.65; }
   .entry-failed { border-color: rgba(180,60,60,0.15); background: rgba(180,60,60,0.04); }
-  .entry-cover-wrap { width: 28px; height: 42px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
+  .entry-cover-wrap { width: 44px; height: 66px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
   :where(.entry-cover-wrap) :global(.entry-cover) { width: 100%; height: 100%; object-fit: cover; }
   .entry-info { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow: hidden; }
   .entry-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--text-sm); color: var(--text-secondary); }
@@ -1403,10 +1492,26 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   .entry-done { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--color-success); letter-spacing: var(--tracking-wide); }
   .entry-fail { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--color-error); letter-spacing: var(--tracking-wide); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .entry-status { display: flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
-  .entry-cover-match { width: 24px; height: 36px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
+  .entry-cover-match { width: 40px; height: 60px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
   :where(.entry-cover-match) :global(.entry-match-cover) { width: 100%; height: 100%; object-fit: cover; }
   .entry-exclude-btn { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--radius-sm); color: var(--text-faint); background: none; border: none; cursor: pointer; transition: color var(--t-base), background var(--t-base); flex-shrink: 0; }
   .entry-exclude-btn:hover { color: var(--color-error); background: var(--bg-raised); }
+
+  .entry-detail { margin: var(--sp-2) var(--sp-4) 0; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-surface); overflow: hidden; }
+  .entry-detail-head { display: flex; gap: var(--sp-4); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border-dim); background: var(--bg-overlay); font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
+  .entry-detail-label { flex: 1; text-align: center; }
+  .entry-detail-bodies { display: flex; gap: var(--sp-3); padding: var(--sp-3); }
+  .entry-detail-body { flex: 1; display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+  .entry-detail-cover { width: 96px; height: 144px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
+  :where(.entry-detail-cover) :global(.entry-detail-cover-img) { width: 100%; height: 100%; object-fit: cover; }
+  .entry-detail-text { flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: var(--sp-1); }
+  .entry-detail-title { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry-detail-sub { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .entry-detail-aliases { margin-top: var(--sp-1); }
+  .entry-detail-alias-label { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
+  .entry-detail-alias { display: inline-block; font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-secondary); background: var(--bg-raised); border: 1px solid var(--border-dim); border-radius: var(--radius-sm); padding: 1px 6px; margin: 1px 4px 1px 0; }
+  .entry-detail-desc { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); line-height: 1.4; white-space: pre-wrap; }
+  .entry-detail-meta { margin-top: auto; font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); display: flex; gap: var(--sp-3); flex-wrap: wrap; }
 
   .assign-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--border-dim); flex-shrink: 0; font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
   .assign-stats { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }

@@ -1,5 +1,5 @@
 import { gql, baseUrl, allLibraryPages } from './gql'
-import type { Tracker, TrackSearchResult, TrackLink, ContentType, TrackerLibraryEntry } from '#lib/server-adapters/types.ts'
+import type { Tracker, TrackSearchResult, TrackLink, ContentType, TrackerLibraryEntry, TrackerLibraryImportStats } from '#lib/server-adapters/types.ts'
 
 const TRACKER_FIELDS = `key name configured isLoggedIn authUrl iconUrl username scoreOptions statusOptions { value name animeName } statusMap { remoteKey value } supportsLibraryImport supportsReadingDates supportsPrivateTracking supportedContentTypes`
 const LINK_FIELDS = `
@@ -85,6 +85,23 @@ export const trackers = {
 			baseUrl(),
 		)
 		return data.trackerLibrary
+	},
+
+	async trackerLibraryImportStats(
+		trackerKey: string,
+		contentType: ContentType,
+		statuses?: string[],
+	): Promise<TrackerLibraryImportStats> {
+		const data = await gql<{ trackerLibraryImportStats: TrackerLibraryImportStats }>(
+			`query TrackerLibraryImportStats($trackerKey: String!, $contentType: ContentType!, $statuses: [String!]) {
+				trackerLibraryImportStats(trackerKey: $trackerKey, contentType: $contentType, statuses: $statuses) {
+					totalCount inLibraryCount linkedCount unlinkedCount notInLibraryCount
+				}
+			}`,
+			{ trackerKey, contentType, statuses: statuses && statuses.length ? statuses : undefined },
+			baseUrl(),
+		)
+		return data.trackerLibraryImportStats
 	},
 
 	async trackerLogin(trackerKey: string, token: string): Promise<Tracker> {

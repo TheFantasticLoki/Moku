@@ -372,6 +372,14 @@ export interface TrackerLibraryEntry {
 	totalChapters: number | null
 }
 
+export interface TrackerLibraryImportStats {
+	totalCount: number
+	inLibraryCount: number
+	linkedCount: number
+	unlinkedCount: number
+	notInLibraryCount: number
+}
+
 export interface TrackLink {
 	id: string
 	mediaId: string

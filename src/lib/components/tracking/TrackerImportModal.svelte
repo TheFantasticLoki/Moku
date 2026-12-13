@@ -1503,6 +1503,14 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                                   {#if entry.libraryMatch.description}
                                     <div class="entry-expanded-desc">{entry.libraryMatch.description}</div>
                                   {/if}
+                                  {#if entry.libraryMatch.names?.length}
+                                    <div class="entry-expanded-aliases">
+                                      <span class="entry-expanded-alias-label">{t('trackerImport.detailAliases')}:</span>
+                                      {#each entry.libraryMatch.names as name}
+                                        <span class="entry-expanded-alias">{name.name}{#if name.kind} ({name.kind}){/if}</span>
+                                      {/each}
+                                    </div>
+                                  {/if}
                                 </div>
                               </div>
                             {/if}

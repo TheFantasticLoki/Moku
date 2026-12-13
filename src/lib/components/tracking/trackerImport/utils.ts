@@ -18,6 +18,7 @@ export function sleep(ms: number) {
  * a short alias like "Lv. 1" / "Level 1" / "Vol 1" can wrongly match a longer
  * title that merely happens to contain those tokens (e.g. "Level 1 Player"). */
 const LEVEL_TOKENS = new Set([
+  // Release / volume / chapter markers (identify a release, not the story).
   "lv",
   "lvl",
   "level",
@@ -36,6 +37,25 @@ const LEVEL_TOKENS = new Set([
   "cap",
   "capitulo",
   "chap",
+  // Medium / format descriptors — these do not identify a work on their own, so
+  // a title that is only a medium marker (e.g. "... @COMIC") must not match
+  // another title that merely happens to contain the same token.
+  "comic",
+  "comics",
+  "manga",
+  "manhwa",
+  "manhua",
+  "webtoon",
+  "webcomic",
+  "novel",
+  "ln",
+  "light-novel",
+  "lightnovel",
+  "oneshot",
+  "one-shot",
+  "doujinshi",
+  "anthology",
+  "omnibus",
 ]);
 
 const norm = (s: string): string[] =>

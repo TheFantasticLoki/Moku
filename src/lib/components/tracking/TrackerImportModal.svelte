@@ -75,6 +75,56 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   const statusMap = $derived(tracker?.statusMap ?? []);
   const allStatusKeys = $derived(statusMap.map(m => m.remoteKey));
 
+  function marquee(node: HTMLElement) {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let animation: Animation | null = null;
+
+    function start() {
+      if (node.scrollWidth > node.clientWidth) {
+        const move = node.scrollWidth - node.clientWidth;
+        const duration = Math.max(6, move / 60);
+        node.style.display = 'inline-block';
+        node.style.width = 'max-content';
+        node.style.overflow = 'visible';
+        node.style.textOverflow = 'clip';
+        animation = node.animate(
+          [{ transform: 'translateX(0)' }, { transform: `translateX(-${move}px)` }],
+          { duration: duration * 1000, iterations: Infinity, easing: 'linear' }
+        );
+      }
+    }
+
+    function stop() {
+      if (animation) {
+        animation.cancel();
+        animation = null;
+      }
+      node.style.display = '';
+      node.style.width = '';
+      node.style.overflow = '';
+      node.style.textOverflow = '';
+    }
+
+    function onEnter() {
+      timer = setTimeout(start, 1000);
+    }
+    function onLeave() {
+      if (timer) { clearTimeout(timer); timer = null; }
+      stop();
+    }
+
+    node.addEventListener('mouseenter', onEnter);
+    node.addEventListener('mouseleave', onLeave);
+    return {
+      destroy() {
+        if (timer) { clearTimeout(timer); timer = null; }
+        node.removeEventListener('mouseenter', onEnter);
+        node.removeEventListener('mouseleave', onLeave);
+        stop();
+      },
+    };
+  }
+
   function statusLabelKey(value: number, isAnime: boolean): MessageKey {
     switch (value) {
       case 1: return isAnime ? "trackerImport.statusWatching" : "trackerImport.statusReading";
@@ -1068,11 +1118,11 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
               </div>
               <div class="entry-info">
                 <span class="entry-title">
-                  <span class="entry-title-text">{displayTitle(entry.remote)}</span>
+                  <span class="entry-title-text" use:marquee>{displayTitle(entry.remote)}</span>
                   {#if entry.fresh}<span class="new-pill">{t('trackerImport.newPill')}</span>{/if}
                 </span>
                 {#if displaySub(entry.remote)}
-                  <span class="entry-sub">{displaySub(entry.remote)}</span>
+                  <span class="entry-sub" use:marquee>{displaySub(entry.remote)}</span>
                 {/if}
                 {#if entry.status === "found" && entry.match}
                   <span class="entry-match">
@@ -1080,7 +1130,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                       <X size={10} weight="bold" />
                     </button>
                     <Sparkle size={9} weight="fill" style="color:var(--accent-fg);flex-shrink:0" />
-                    {entry.match.title}
+                    <span class="entry-match-text" use:marquee>{entry.match.title}</span>
                     <span class="entry-sim">{Math.round(entry.similarity * 100)}%</span>
                     <span class="entry-prog">{progressWord} {entry.remote.progress}</span>
                   </span>
@@ -1201,13 +1251,13 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                         {/if}
                         <div class="entry-info">
                           <span class="entry-title">
-                            <span class="entry-title-text">{displayTitle(entry.remote)}</span>
+                            <span class="entry-title-text" use:marquee>{displayTitle(entry.remote)}</span>
                             {#if entry.fresh}<span class="new-pill">{t('trackerImport.newPill')}</span>{/if}
                           </span>
                           {#if entry.match && (entry.status === "found" || entry.status === "imported")}
-                            <span class="entry-sub">{entry.match.title}</span>
+                            <span class="entry-sub" use:marquee>{entry.match.title}</span>
                           {:else if displaySub(entry.remote)}
-                            <span class="entry-sub">{displaySub(entry.remote)}</span>
+                            <span class="entry-sub" use:marquee>{displaySub(entry.remote)}</span>
                           {/if}
                         </div>
                       </div>

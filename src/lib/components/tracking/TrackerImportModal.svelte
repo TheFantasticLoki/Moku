@@ -19,7 +19,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     EMPTY_LEDGER, LEDGER_VER,
     SEARCH_GAP_MS, SEARCH_QUERY_GAP_MS, ANILIST_GAP_MS, SNAPSHOT_TTL_MS, MATCH_THRESHOLD, GOOD_ENOUGH,
   } from "./trackerImport/types";
-  import type { Phase, EntryStatus, EntryResult, CachePayload, ImportLedger } from "./trackerImport/types";
+  import type { Phase, BindMode, EntryStatus, EntryResult, CachePayload, ImportLedger, LibraryMatchConfidence } from "./trackerImport/types";
   import { sleep, statusToTrack, searchQueries, displayTitle, displaySub, displaySubFallback, scoreHit, previouslySeenIds, matchLocalLibrary } from "./trackerImport/utils";
   import {
     fromCachedMatch, buildCachePayload, hasResumableEntries,
@@ -59,7 +59,8 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   let snapshotAt = 0;
   let snapshotTask: Promise<void> | null = null;
   let pulledIds: string[] = $state([]);
-  let bindMode: "auto" | "exclude" = $state("auto");
+  let bindMode: BindMode = $state("manual");
+  let confirmedLinkIds: string[] = $state([]);
   let hoveredEntry: { entry: EntryResult; idx: number } | null = $state(null);
   let expandedIdx: number | null = $state(null);
 
@@ -190,6 +191,18 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   const noMatchCount = $derived(entries.filter(e => e.status === "no-match").length);
   const alreadyCount = $derived(entries.filter(e => e.status === "already").length);
   const importedCount = $derived(entries.filter(e => e.status === "imported").length);
+  const linkedCount = $derived(entries.filter(e => e.status === "linked").length);
+  const awaitingLinkCount = $derived(
+    bindMode === "manual"
+      ? entries.filter(
+          e =>
+            e.status === "already" &&
+            !!e.libraryMatch &&
+            e.libraryMatchConfidence !== "low" &&
+            !confirmedLinkIds.includes(e.remote.remoteId),
+        ).length
+      : 0,
+  );
   const failedCount = $derived(entries.filter(e => e.status === "failed").length);
   const skippedCount = $derived(entries.filter(e => e.status === "skipped").length);
   const missingEntries = $derived(entries.filter(e => e.status === "no-match" || e.status === "searching" || e.status === "pending"));
@@ -228,12 +241,24 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
       if (s === "no-match") return 3;
       if (s === "found") return 4;
       if (s === "imported") return 5;
+      if (s === "linked") return 5;
       if (s === "skipped") return 6;
       return 7;
     };
     return entries
       .map((e, idx) => ({ e, idx }))
-      .filter(x => x.e.status !== "already")
+      .filter(x => {
+        // In manual mode, "already" entries with a high/medium confidence library match need review before linking.
+        if (
+          bindMode === "manual" &&
+          x.e.status === "already" &&
+          x.e.libraryMatch &&
+          x.e.libraryMatchConfidence !== "low"
+        ) {
+          return true;
+        }
+        return x.e.status !== "already";
+      })
       .sort((a, b) => rank(a.e.status) - rank(b.e.status));
   });
 
@@ -322,7 +347,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
       try {
         const [remote, local, stats] = await Promise.all([
           tsunagu.trackerLibrary(key, kind, [...allStatusKeys]),
-          tsunagu.library(kind).catch(() => []),
+          tsunagu.libraryWithNames(kind).catch(() => []),
           tsunagu.trackerLibraryImportStats(key, kind, [...allStatusKeys]).catch(() => null),
         ]);
         if (cancelled || importKind !== kind || trackerKey !== key) return;
@@ -363,6 +388,8 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
       remote: e.remote,
       match: fromCachedMatch(e.match),
       libraryMatch: null,
+      libraryMatchConfidence: null,
+      libraryMatchSimilarity: 0,
       similarity: e.similarity,
       status: e.status === "searching" ? "pending" : e.status,
       sourceId: e.sourceId,
@@ -507,7 +534,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     if (best && best.manga.inLibrary) {
       return { match: best.manga, similarity: best.similarity, status: "already" };
     }
-    if (best && best.similarity > MATCH_THRESHOLD) {
+    if (best && best.similarity >= MATCH_THRESHOLD) {
       return { match: best.manga, similarity: best.similarity, status: "found" };
     }
     return { match: null, similarity: best?.similarity ?? 0, status: "no-match" };
@@ -536,7 +563,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     }
     if (cancelled || halt) return;
 
-    const local = await tsunagu.library(importKind).catch(() => []);
+    const local = await tsunagu.libraryWithNames(importKind).catch(() => []);
     const alreadyByRemote = new Set(
       local.flatMap(m => (m.trackLinks ?? []).filter(l => l.trackerKey === trackerKey).map(l => l.remoteId)),
     );
@@ -546,20 +573,35 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
 
     // Build a map of remoteId -> local library entry that matches by title
     // (even without a track link), so they show as "already" instead of "pending".
-    const libraryMatchByRemote = new Map<string, LibraryEntry>();
+    // Confidence tiers:
+    //   high (≥0.8): pre-confirmed in manual mode, auto-linked in auto mode
+    //   medium (0.55–0.8): shown for review, not pre-confirmed
+    //   low (<0.55): not treated as a library match at all
+    const libraryMatchByRemote = new Map<string, { entry: LibraryEntry; confidence: LibraryMatchConfidence; similarity: number }>();
     for (const r of remote) {
       if (alreadyByRemote.has(r.remoteId)) continue;
       const match = matchLocalLibrary(r, local);
-      if (match) libraryMatchByRemote.set(r.remoteId, match.entry);
+      if (match) libraryMatchByRemote.set(r.remoteId, match);
     }
 
     entries = remote.map(r => {
-      const libraryMatch = libraryMatchByRemote.get(r.remoteId) ?? null;
-      const already = alreadyByRemote.has(r.remoteId) || !!libraryMatch;
+      const libraryMatchInfo = libraryMatchByRemote.get(r.remoteId);
+      const libraryMatch = libraryMatchInfo?.entry ?? null;
+      const confidence = libraryMatchInfo?.confidence ?? null;
+      const alreadyLinked = alreadyByRemote.has(r.remoteId);
+      // Low confidence matches are not treated as library matches at all — they
+      // show as pending so the user can search manually if they want.
+      const hasLibraryMatch = !!libraryMatch && confidence !== "low";
+      const already = alreadyLinked || hasLibraryMatch;
+      // bindMode "exclude" means do nothing for library matches — don't link, don't import.
+      // bindMode "manual" means they show as "already" but wait for user confirmation before linking.
+      // bindMode "auto" means they link automatically during import.
       return {
         remote: r,
         match: null,
-        libraryMatch,
+        libraryMatch: bindMode === "exclude" ? null : libraryMatch,
+        libraryMatchConfidence: confidence,
+        libraryMatchSimilarity: libraryMatchInfo?.similarity ?? 0,
         similarity: mode === "stub" ? 1 : 0,
         status: already ? "already" : mode === "stub" ? "found" : "pending",
         sourceId: mode === "search" ? target?.id ?? null : null,
@@ -677,6 +719,12 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
       : [...selectedIds, remoteId];
   }
 
+  function toggleLink(remoteId: string) {
+    confirmedLinkIds = confirmedLinkIds.includes(remoteId)
+      ? confirmedLinkIds.filter(id => id !== remoteId)
+      : [...confirmedLinkIds, remoteId];
+  }
+
   function toggleAllMissing() {
     selectedIds = allMissingSelected ? [] : [...missingIds];
   }
@@ -702,10 +750,23 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   // Safe to run again for an entry that partly imported before (a retry, or a resumed draft): a stub that
   // already exists or a link already bound to this remote entry is reused, not created a second time.
   async function importOne(entry: EntryResult) {
-    // If the remote entry matches an existing local library entry but lacks a
-    // tracker link, bind the track to that entry instead of creating a stub —
-    // unless bind mode is "exclude", in which case we import as new.
-    if (!entry.sourceId && entry.libraryMatch && bindMode === "auto") {
+    // bindMode "exclude" means do nothing for library matches — don't link, don't import.
+    if (entry.libraryMatch && bindMode === "exclude") {
+      if (!pulledIds.includes(entry.remote.remoteId)) pulledIds = [...pulledIds, entry.remote.remoteId];
+      return;
+    }
+    // bindMode "manual": high confidence matches are pre-confirmed; medium/low require explicit confirmation.
+    if (entry.libraryMatch && bindMode === "manual") {
+      if (entry.libraryMatchConfidence === "high" && !confirmedLinkIds.includes(entry.remote.remoteId)) {
+        confirmedLinkIds = [...confirmedLinkIds, entry.remote.remoteId];
+      }
+      if (!confirmedLinkIds.includes(entry.remote.remoteId)) return;
+      await bindToLibrary(entry);
+      return;
+    }
+    // bindMode "auto": only high confidence matches link automatically.
+    if (entry.libraryMatch && bindMode === "auto") {
+      if (entry.libraryMatchConfidence !== "high") return;
       await bindToLibrary(entry);
       return;
     }
@@ -789,9 +850,15 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   }
 
   async function startImport() {
-    const toImport = entries.filter(
-      e => (e.status === "found" && (e.match || !e.sourceId)) || (e.status === "already" && !!e.libraryMatch),
+    // New titles to import as stubs or source matches → "imported".
+    const toImportNew = entries.filter(
+      e => e.status === "found" && (e.match || !e.sourceId),
     );
+    // Existing library entries to bind to the tracker → "linked".
+    const toLink = entries.filter(
+      e => e.status === "already" && !!e.libraryMatch,
+    );
+    const toImport = [...toImportNew, ...toLink];
     if (toImport.length === 0) {
       phase = (noMatchCount > 0 || pendingCount > 0 || failedCount > 0) ? "assign" : "done";
       return;
@@ -806,10 +873,10 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
       if (idx < 0) continue;
       try {
         if (dryRun) {
-          entries[idx] = { ...entries[idx], status: "imported" };
+          entries[idx] = { ...entries[idx], status: entry.libraryMatch ? "linked" : "imported" };
         } else {
           await importOne(entry);
-          entries[idx] = { ...entries[idx], status: "imported" };
+          entries[idx] = { ...entries[idx], status: entry.libraryMatch ? "linked" : "imported" };
         }
         importProgress = { ...importProgress, done: importProgress.done + 1 };
       } catch (e: unknown) {
@@ -830,13 +897,14 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
       return;
     }
 
+    const linkedCount = entries.filter(e => e.status === "linked").length;
     if (entries.some(e => e.status === "no-match" || e.status === "pending" || e.status === "found" || e.status === "failed")) {
       persistCache();
       phase = "assign";
       addToast({
         kind: "success",
         title: dryRun ? t('trackerImport.dryRunCompleteToast') : stubImport ? t('trackerImport.importedStubsToast') : t('trackerImport.importedMatchedToast'),
-        body: t('trackerImport.importedUnmatchedBody', { imported: importProgress.done - importProgress.failed, unmatched: noMatchCount + pendingCount }),
+        body: t('trackerImport.importedUnmatchedBody', { imported: importProgress.done - importProgress.failed - linkedCount, linked: linkedCount, unmatched: noMatchCount + pendingCount }),
       });
       return;
     }
@@ -846,7 +914,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
     addToast({
       kind: "success",
       title: dryRun ? t('trackerImport.dryRunCompleteToast') : t('trackerImport.importCompleteToast'),
-      body: t('trackerImport.importedFailedBody', { imported: importProgress.done - importProgress.failed, failed: importProgress.failed }),
+      body: t('trackerImport.importedFailedBody', { imported: importProgress.done - importProgress.failed - linkedCount, linked: linkedCount, failed: importProgress.failed }),
     });
   }
 
@@ -976,6 +1044,13 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                   onclick={() => bindMode = "auto"}
                 >
                   {t('trackerImport.bindAuto')}
+                </button>
+                <button
+                  class="bind-mode-btn"
+                  class:bind-mode-active={bindMode === "manual"}
+                  onclick={() => bindMode = "manual"}
+                >
+                  {t('trackerImport.bindManual')}
                 </button>
                 <button
                   class="bind-mode-btn"
@@ -1140,7 +1215,13 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                 {:else if entry.status === "no-match"}
                   <span class="entry-no-match">{t('trackerImport.noMatchFound')}</span>
                 {:else if entry.status === "already"}
-                  <span class="entry-already-label">{t('trackerImport.alreadyInLibrary')}</span>
+                  {#if bindMode === "manual" && entry.libraryMatch}
+                    <span class="entry-already-label">{t('trackerImport.linkToLibrary', { title: entry.libraryMatch.title })}</span>
+                  {:else}
+                    <span class="entry-already-label">{t('trackerImport.alreadyInLibrary')}</span>
+                  {/if}
+                {:else if entry.status === "linked"}
+                  <span class="entry-done">{t('trackerImport.linked')}</span>
                 {:else if entry.status === "skipped"}
                   <span class="entry-no-match">{t('trackerImport.skipped')}</span>
                 {:else if entry.status === "searching"}
@@ -1162,6 +1243,8 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                   </div>
                 {:else if entry.status === "imported"}
                   <Check size={13} weight="bold" style="color:var(--color-success)" />
+                {:else if entry.status === "linked"}
+                  <Check size={13} weight="bold" style="color:var(--color-success)" />
                 {:else if entry.status === "failed"}
                   <Warning size={13} weight="light" style="color:var(--color-error)" tabindex={-1} aria-label={entry.error ?? t('trackerImport.failed')} />
                 {:else if entry.status === "already"}
@@ -1179,6 +1262,8 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
             {#if missingEntries.length > 0}<span class="stat-unmatched">{t('trackerImport.unmatchedCount', { count: missingEntries.length })}</span>{/if}
             {#if (foundCount > 0 || missingEntries.length > 0) && alreadyCount > 0}<span class="stat-dot">·</span>{/if}
             {#if alreadyCount > 0}<span class="stat-already">{t('trackerImport.alreadyInLibraryCount', { count: alreadyCount })}</span>{/if}
+            {#if linkedCount > 0}<span class="stat-linked">{t('trackerImport.linkedCount', { count: linkedCount })}</span>{/if}
+            {#if awaitingLinkCount > 0}<span class="stat-awaiting">{t('trackerImport.awaitingLinkCount', { count: awaitingLinkCount })}</span>{/if}
           </span>
           {#if assignSources.length > 0 && !stubImport}
             <label class="assign-default">
@@ -1238,6 +1323,13 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                         disabled={entry.status === "searching"}
                         onchange={(e) => { e.stopPropagation(); toggleRow(entry.remote.remoteId); }}
                       />
+                    {:else if bindMode === "manual" && entry.status === "already" && entry.libraryMatch}
+                      <input
+                        class="s-check"
+                        type="checkbox"
+                        checked={confirmedLinkIds.includes(entry.remote.remoteId)}
+                        onchange={(e) => { e.stopPropagation(); toggleLink(entry.remote.remoteId); }}
+                      />
                     {/if}
                   </td>
                     <td class="col-title">
@@ -1249,6 +1341,10 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                           <div class="entry-cover-match">
                             <Thumbnail src={entry.match.thumbnailUrl} alt={entry.match.title} class="entry-match-cover" />
                           </div>
+                        {:else if bindMode === "manual" && entry.status === "already" && entry.libraryMatch}
+                          <div class="entry-cover-match">
+                            <Thumbnail src={entry.libraryMatch.thumbnailUrl ?? ""} alt={entry.libraryMatch.title} class="entry-match-cover" />
+                          </div>
                         {/if}
                         <div class="entry-info">
                           <span class="entry-title">
@@ -1257,6 +1353,8 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                           </span>
                           {#if entry.match && (entry.status === "found" || entry.status === "imported")}
                             <span class="entry-sub" use:marquee>{entry.match.title}</span>
+                          {:else if bindMode === "manual" && entry.status === "already" && entry.libraryMatch}
+                            <span class="entry-sub" use:marquee>{t('trackerImport.linkToLibrary', { title: entry.libraryMatch.title })}</span>
                           {:else if displaySub(entry.remote)}
                             <span class="entry-sub" use:marquee>{displaySub(entry.remote)}</span>
                           {/if}
@@ -1269,6 +1367,8 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                       {#if entry.status === "imported"}
                         {@const src = sourceById(entry.sourceId)}
                         <span class="src-static">{src ? sourceLabel(src) : "—"}</span>
+                      {:else if bindMode === "manual" && entry.status === "already" && entry.libraryMatch}
+                        <span class="src-static">{t('trackerImport.libraryEntry')}</span>
                       {:else}
                         <select
                           class="src-select"
@@ -1295,9 +1395,21 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                           <button class="entry-exclude-btn" onclick={(e) => { e.stopPropagation(); excludeEntry(idx); }} title={t('trackerImport.skipTitle')}>
                             <X size={10} weight="bold" />
                           </button>
+                        {:else if entry.status === "linked"}
+                          <Check size={13} weight="bold" style="color:var(--color-success)" />
+                          <span class="entry-done">{t('trackerImport.linked')}</span>
                         {:else if entry.status === "imported"}
                           <Check size={13} weight="bold" style="color:var(--color-success)" />
                           <span class="entry-done">{t('trackerImport.imported')}</span>
+                        {:else if entry.status === "already"}
+                          {#if bindMode === "manual"}
+                            <span class="entry-searching">{t('trackerImport.awaitingLink')}</span>
+                            <button class="entry-exclude-btn" onclick={(e) => { e.stopPropagation(); excludeEntry(idx); }} title={t('trackerImport.skipTitle')}>
+                              <X size={10} weight="bold" />
+                            </button>
+                          {:else}
+                            <span class="entry-no-match">{t('trackerImport.alreadyInLibrary')}</span>
+                          {/if}
                         {:else if entry.status === "failed"}
                           <Warning size={13} weight="light" style="color:var(--color-error)" />
                           <span class="entry-fail" title={entry.error}>{sourceErrorLabel(entry.error)}</span>
@@ -1378,6 +1490,21 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                                   {/if}
                                 </div>
                               </div>
+                            {:else if bindMode === "manual" && entry.status === "already" && entry.libraryMatch}
+                              <div class="entry-expanded-body">
+                                <div class="entry-expanded-cover">
+                                  <Thumbnail src={entry.libraryMatch.thumbnailUrl ?? ""} alt={entry.libraryMatch.title} class="entry-expanded-cover-img" />
+                                </div>
+                                <div class="entry-expanded-text">
+                                  <div class="entry-expanded-title">{entry.libraryMatch.title}</div>
+                                  {#if entry.libraryMatch.author}
+                                    <div class="entry-expanded-sub">{entry.libraryMatch.author}</div>
+                                  {/if}
+                                  {#if entry.libraryMatch.description}
+                                    <div class="entry-expanded-desc">{entry.libraryMatch.description}</div>
+                                  {/if}
+                                </div>
+                              </div>
                             {/if}
                           </div>
                         </div>
@@ -1406,9 +1533,21 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
               <Play size={12} weight="bold" /> {t('trackerImport.resumeSearch')}
             </button>
           {/if}
-          <button class="migrate-btn" onclick={() => void startImport()} disabled={foundCount === 0}>
+          <button
+            class="migrate-btn"
+            onclick={() => void startImport()}
+            disabled={foundCount === 0 && confirmedLinkIds.length === 0 && awaitingLinkCount === 0 && !(bindMode === "auto" && alreadyCount > 0)}
+          >
             <TrayArrowDown size={13} weight="bold" />
-            {stubImport ? t('trackerImport.importCount', { count: foundCount }) : t('trackerImport.importMatchedCount', { count: foundCount })}
+            {#if foundCount > 0 && confirmedLinkIds.length > 0}
+              {t('trackerImport.importAndLinkCount', { import: foundCount, link: confirmedLinkIds.length })}
+            {:else if foundCount > 0}
+              {stubImport ? t('trackerImport.importCount', { count: foundCount }) : t('trackerImport.importMatchedCount', { count: foundCount })}
+            {:else if confirmedLinkIds.length > 0}
+              {t('trackerImport.linkCount', { count: confirmedLinkIds.length })}
+            {:else}
+              {t('trackerImport.linkAllCount', { count: alreadyCount })}
+            {/if}
           </button>
         </div>
 
@@ -1418,6 +1557,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
           <h2 class="welcome-title">{helloName ? t('trackerImport.welcomeNamed', { name: helloName }) : t('trackerImport.welcome')}</h2>
           <p class="welcome-sub">
             {t('trackerImport.doneImported', { count: importedCount })}
+            {#if linkedCount > 0} · {t('trackerImport.linkedCount', { count: linkedCount })} {/if}
             {#if alreadyCount > 0} · {t('trackerImport.alreadyInLibraryCount', { count: alreadyCount })}{/if}
             {#if skippedCount > 0} · {t('trackerImport.doneSkipped', { count: skippedCount })}{/if}
             {#if failedCount > 0} · {t('trackerImport.doneFailed', { count: failedCount })}{/if}
@@ -1587,6 +1727,8 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   .stat-ready { color: var(--accent-fg); }
   .stat-unmatched { color: var(--text-secondary); }
   .stat-already { color: var(--text-faint); }
+  .stat-linked { color: var(--accent-fg); }
+  .stat-awaiting { color: var(--text-secondary); }
   .stat-dot { color: var(--text-faint); }
   .assign-default { display: flex; align-items: center; gap: 8px; color: var(--text-muted); flex-shrink: 0; }
   .mass-bar { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--border-dim); flex-shrink: 0; }

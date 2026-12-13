@@ -61,6 +61,8 @@ const LIST_ITEM_FIELDS = `
 	}
 	folders { id }
 	source { id }
+	sources { ${SOURCE_FIELDS} }
+	names { name origin kind }
 `
 
 export const library = {
@@ -71,6 +73,33 @@ export const library = {
 			}`,
 			{ filter: contentType ? { contentType } : undefined },
 		)
+	},
+
+	/** Library page fields with sources/names; falls back to the base fields on servers that predate title sources. */
+	async libraryWithNames(contentType?: ContentType): Promise<LibraryEntry[]> {
+		const server = baseUrl()
+		const withNames = sourcesSupport.get(server) !== false
+		try {
+			return await allLibraryPages<LibraryEntry>(
+				`query Library($filter: LibraryFilter, $limit: Int, $offset: Int) {
+					library(filter: $filter, limit: $limit, offset: $offset) { hasMore items { ${LIST_ITEM_FIELDS} } }
+				}`,
+				{ filter: contentType ? { contentType } : undefined },
+			)
+		} catch (e) {
+			if (!withNames || !isValidationError(e)) throw e
+			sourcesSupport.set(server, false)
+			const baseFields = LIST_ITEM_FIELDS.replace(
+				/\nsources \{ [^}]+\}\n\s*names \{ [^}]+\}\n/,
+				'',
+			)
+			return await allLibraryPages<LibraryEntry>(
+				`query Library($filter: LibraryFilter, $limit: Int, $offset: Int) {
+					library(filter: $filter, limit: $limit, offset: $offset) { hasMore items { ${baseFields} } }
+				}`,
+				{ filter: contentType ? { contentType } : undefined },
+			)
+		}
 	},
 
 	orphanedDownloads(contentType?: ContentType): Promise<LibraryEntry[]> {

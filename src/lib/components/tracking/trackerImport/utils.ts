@@ -1,19 +1,105 @@
 import type { LibraryEntry } from "#lib/server-adapters/types.ts";
 import type { TrackerLibraryEntry } from "#lib/server-adapters/types.ts";
 import type { ImportLedger } from "./types";
-import { MATCH_THRESHOLD } from "./types";
+import {
+  MATCH_THRESHOLD,
+  LIBRARY_MATCH_HIGH,
+  LIBRARY_MATCH_MEDIUM,
+  LIBRARY_MATCH_LOW,
+  type LibraryMatchConfidence,
+} from "./types";
 
 export function sleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
+/** Tokens that describe a volume / chapter / level / part of a work rather than
+ * the work's identity. These must not drive a title match on their own, otherwise
+ * a short alias like "Lv. 1" / "Level 1" / "Vol 1" can wrongly match a longer
+ * title that merely happens to contain those tokens (e.g. "Level 1 Player"). */
+const LEVEL_TOKENS = new Set([
+  "lv",
+  "lvl",
+  "level",
+  "vol",
+  "volume",
+  "ch",
+  "chapter",
+  "ep",
+  "episode",
+  "part",
+  "pt",
+  "no",
+  "num",
+  "number",
+  "tomo",
+  "cap",
+  "capitulo",
+  "chap",
+]);
+
+const norm = (s: string): string[] =>
+  s.toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter(Boolean);
+
+/** Content tokens of a title: level/volume/chapter/episode markers and standalone
+ * numbers are dropped because they identify a release, not the story itself. */
+function contentTokens(s: string): Set<string> {
+  const out = new Set<string>();
+  for (const t of norm(s)) {
+    if (LEVEL_TOKENS.has(t)) continue;
+    if (/^\d+$/.test(t)) continue;
+    out.add(t);
+  }
+  return out;
+}
+
+// TODO: titleSimilarity (Jaccard over content words) is duplicated elsewhere:
+//   src/lib/core/cover/autoLinkWorker.ts          (threshold 0.65)
+//   src/lib/components/shared/manga/SeriesLinkPanel.svelte
+//   src/lib/components/shared/manga/MigrateModal.svelte
+//   src/lib/components/extensions/panels/SourceMigrateModal.svelte
+// Those copies share the same false-match risk with level/volume/chapter tokens
+// (e.g. "Level 1" matching "Level 1 Player"). Consider extracting a shared
+// content-token helper and applying the same filter across all of them.
+/** Title similarity based on shared content words (Jaccard over content tokens).
+ * Level/volume/chapter markers and standalone numbers are ignored so that short
+ * release designators (e.g. "Lv. 1", "Level 1", "Vol 1") cannot by themselves
+ * produce a false match against a longer title that contains them. Returns 0 when
+ * either side has no meaningful content tokens or they share none.
+ *
+ * Short-title guard: very short titles/aliases (fewer than 3 content tokens) must
+ * match exactly — they can't be a subset of a longer title.
+ *
+ * Disparity guard: when the shorter title is fully contained in the longer one but
+ * represents less than ~75% of the longer title's tokens, the longer title has lots
+ * of distinctive text the shorter one lacks (e.g. a "SSS Rank" alias vs a full
+ * 20-token title). Returns 0 — they're likely different stories.
+ */
 export function titleSimilarity(a: string, b: string): number {
-  const norm = (s: string) =>
-    s.toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter(Boolean);
-  const wordsA = new Set(norm(a));
-  const wordsB = new Set(norm(b));
+  const wordsA = contentTokens(a);
+  const wordsB = contentTokens(b);
   if (wordsA.size === 0 || wordsB.size === 0) return 0;
   const intersection = [...wordsA].filter(w => wordsB.has(w)).length;
+  if (intersection === 0) return 0;
+
+  const minSize = Math.min(wordsA.size, wordsB.size);
+  const maxSize = Math.max(wordsA.size, wordsB.size);
+
+  // Short-title guard: very short titles/aliases must match exactly — they
+  // can't be a subset of a longer title.
+  if (minSize < 3) {
+    return minSize === maxSize && intersection === minSize ? 1 : 0;
+  }
+
+  // Disparity guard: when the shorter title is fully contained in the longer
+  // one but represents less than ~75% of the longer title's tokens, the
+  // longer title has lots of distinctive text the shorter one lacks (e.g. a
+  // "SSS Rank" alias vs a full 20-token title). Don't match — they're likely
+  // different stories.
+  if (maxSize > minSize && intersection === minSize && minSize / maxSize < 0.75) {
+    return 0;
+  }
+
   return intersection / new Set([...wordsA, ...wordsB]).size;
 }
 
@@ -75,13 +161,13 @@ export function previouslySeenIds(ledger: ImportLedger): Set<string> {
 }
 
 /** Match a remote tracker entry against local library entries by title similarity.
- * Returns the best matching local entry and its similarity score, or null if no
- * match exceeds the threshold. */
+ * Returns the best matching local entry, its similarity score, and a confidence tier,
+ * or null if no match exceeds the low threshold. */
 export function matchLocalLibrary(
   remote: TrackerLibraryEntry,
   local: LibraryEntry[],
   threshold: number = MATCH_THRESHOLD,
-): { entry: LibraryEntry; similarity: number } | null {
+): { entry: LibraryEntry; similarity: number; confidence: LibraryMatchConfidence } | null {
   let best: { entry: LibraryEntry; similarity: number } | null = null;
   for (const m of local) {
     const candidates = [m.title, ...(m.names ?? []).map(n => n.name), ...(m.sources ?? []).map(s => s.title)];
@@ -94,8 +180,12 @@ export function matchLocalLibrary(
     }
     if (best && best.similarity >= 1.0) break;
   }
-  if (best && best.similarity >= threshold) return best;
-  return null;
+  if (!best || best.similarity < threshold) return null;
+  const confidence: LibraryMatchConfidence =
+    best.similarity >= LIBRARY_MATCH_HIGH ? "high"
+    : best.similarity >= LIBRARY_MATCH_MEDIUM ? "medium"
+    : "low";
+  return { entry: best.entry, similarity: best.similarity, confidence };
 }
 
 /** Count how many remote entries match local library entries by title similarity

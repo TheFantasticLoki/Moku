@@ -1076,13 +1076,13 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                 {/if}
                 {#if entry.status === "found" && entry.match}
                   <span class="entry-match">
+                    <button class="entry-exclude-btn" onclick={(e) => { e.stopPropagation(); excludeEntry(idx); }} title={t('trackerImport.skipTitle')}>
+                      <X size={10} weight="bold" />
+                    </button>
                     <Sparkle size={9} weight="fill" style="color:var(--accent-fg);flex-shrink:0" />
                     {entry.match.title}
                     <span class="entry-sim">{Math.round(entry.similarity * 100)}%</span>
                     <span class="entry-prog">{progressWord} {entry.remote.progress}</span>
-                    <button class="entry-exclude-btn" onclick={(e) => { e.stopPropagation(); excludeEntry(idx); }} title={t('trackerImport.skipTitle')}>
-                      <X size={10} weight="bold" />
-                    </button>
                   </span>
                 {:else if entry.status === "found"}
                   <span class="entry-match">{t('trackerImport.libraryStub', { unit: progressWord, progress: entry.remote.progress })}</span>

@@ -44,6 +44,10 @@ export function displaySub(remote: TrackerLibraryEntry): string | null {
   if (romaji && romaji !== primary) return romaji;
   const native = (remote.titleNative ?? "").trim();
   if (native && native !== primary) return native;
+  for (const alias of remote.aliases ?? []) {
+    const a = alias.trim();
+    if (a && a !== primary) return a;
+  }
   return null;
 }
 

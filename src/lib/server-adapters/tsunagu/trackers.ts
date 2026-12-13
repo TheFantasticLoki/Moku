@@ -78,7 +78,7 @@ export const trackers = {
 		const data = await gql<{ trackerLibrary: TrackerLibraryEntry[] }>(
 			`query TrackerLibrary($trackerKey: String!, $contentType: ContentType!, $statuses: [String!]) {
 				trackerLibrary(trackerKey: $trackerKey, contentType: $contentType, statuses: $statuses) {
-					remoteId title titleRomaji titleEnglish status progress score coverUrl mediaType url totalChapters
+					remoteId title titleRomaji titleEnglish aliases status progress score coverUrl mediaType url totalChapters
 				}
 			}`,
 			{ trackerKey, contentType, statuses: statuses && statuses.length ? statuses : undefined },

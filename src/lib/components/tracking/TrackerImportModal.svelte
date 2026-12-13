@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { X, ArrowLeft, CircleNotch, ArrowRight, Check, Warning, Sparkle, DownloadSimple, TrayArrowDown, ArrowsClockwise, Pause, Play, Trash, Books, FilmSlate } from "phosphor-svelte";
+  import { X, ArrowLeft, CircleNotch, ArrowRight, CaretRight, Check, Warning, Sparkle, DownloadSimple, TrayArrowDown, ArrowsClockwise, Pause, Play, Trash, Books, FilmSlate, CaretDown } from "phosphor-svelte";
   import { tsunagu } from "#lib/server-adapters/tsunagu/index.ts";
 import { trackerState } from "#lib/state/trackers.svelte.ts";
 import Thumbnail from "#lib/components/shared/manga/Thumbnail.svelte";
@@ -61,6 +61,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   let pulledIds: string[] = $state([]);
   let bindMode: "auto" | "exclude" = $state("auto");
   let hoveredEntry: { entry: EntryResult; idx: number } | null = $state(null);
+  let expandedIdx: number | null = $state(null);
 
   let entries: EntryResult[] = $state([]);
   let searchProgress = $state({ done: 0, total: 0 });
@@ -1061,7 +1062,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
 
         <div class="entry-list">
           {#each entries as entry, idx}
-            <div class="entry-row" class:entry-imported={entry.status === "imported"} class:entry-failed={entry.status === "failed"} class:entry-already={entry.status === "already"} role="button" tabindex={0} aria-label={t('trackerImport.entryAriaLabel', { title: displayTitle(entry.remote) })} onmouseenter={() => hoveredEntry = { entry, idx }} onmouseleave={() => hoveredEntry = null}>
+            <div class="entry-row" class:entry-imported={entry.status === "imported"} class:entry-failed={entry.status === "failed"} class:entry-already={entry.status === "already"}>
               <div class="entry-cover-wrap">
                 <Thumbnail src={entry.remote.coverUrl ?? ""} alt={displayTitle(entry.remote)} class="entry-cover" />
               </div>
@@ -1079,7 +1080,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                     {entry.match.title}
                     <span class="entry-sim">{Math.round(entry.similarity * 100)}%</span>
                     <span class="entry-prog">{progressWord} {entry.remote.progress}</span>
-                    <button class="entry-exclude-btn" onclick={() => excludeEntry(idx)} title={t('trackerImport.skipTitle')}>
+                    <button class="entry-exclude-btn" onclick={(e) => { e.stopPropagation(); excludeEntry(idx); }} title={t('trackerImport.skipTitle')}>
                       <X size={10} weight="bold" />
                     </button>
                   </span>
@@ -1119,60 +1120,6 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
             </div>
           {/each}
         </div>
-        {#if hoveredEntry}
-          <div class="entry-detail">
-            <div class="entry-detail-head">
-              <span class="entry-detail-label">{t('trackerImport.detailTracker')}</span>
-              <span class="entry-detail-label">{t('trackerImport.detailSource')}</span>
-            </div>
-            <div class="entry-detail-bodies">
-              <div class="entry-detail-body">
-                <div class="entry-detail-cover">
-                  <Thumbnail src={hoveredEntry.entry.remote.coverUrl ?? ""} alt={displayTitle(hoveredEntry.entry.remote)} class="entry-detail-cover-img" />
-                </div>
-                <div class="entry-detail-text">
-                  <div class="entry-detail-title">{displayTitle(hoveredEntry.entry.remote)}</div>
-                  {#if hoveredEntry.entry.remote.titleRomaji}
-                    <div class="entry-detail-sub">{hoveredEntry.entry.remote.titleRomaji}</div>
-                  {/if}
-                  {#if hoveredEntry.entry.remote.titleEnglish && hoveredEntry.entry.remote.titleEnglish !== hoveredEntry.entry.remote.title}
-                    <div class="entry-detail-sub">{hoveredEntry.entry.remote.titleEnglish}</div>
-                  {/if}
-                  {#if hoveredEntry.entry.remote.aliases?.length}
-                    <div class="entry-detail-aliases">
-                      <span class="entry-detail-alias-label">{t('trackerImport.detailAliases')}:</span>
-                      {#each hoveredEntry.entry.remote.aliases as alias}
-                        <span class="entry-detail-alias">{alias}</span>
-                      {/each}
-                    </div>
-                  {/if}
-                  <div class="entry-detail-meta">
-                    <span>{t('trackerImport.detailRemoteId')} {hoveredEntry.entry.remote.remoteId}</span>
-                    <span>{t('trackerImport.detailStatus')} {hoveredEntry.entry.remote.status}</span>
-                    <span>{t('trackerImport.detailProgress')} {hoveredEntry.entry.remote.progress}</span>
-                  </div>
-                </div>
-              </div>
-              {#if hoveredEntry.entry.match}
-                <div class="entry-detail-body">
-                  <div class="entry-detail-cover">
-                    <Thumbnail src={hoveredEntry.entry.match.thumbnailUrl} alt={hoveredEntry.entry.match.title} class="entry-detail-cover-img" />
-                  </div>
-                  <div class="entry-detail-text">
-                    <div class="entry-detail-title">{hoveredEntry.entry.match.title}</div>
-                    {#if hoveredEntry.entry.match.author}
-                      <div class="entry-detail-sub">{hoveredEntry.entry.match.author}</div>
-                    {/if}
-                    {#if hoveredEntry.entry.match.description}
-                      <div class="entry-detail-desc">{hoveredEntry.entry.match.description}</div>
-                    {/if}
-                  </div>
-                </div>
-              {/if}
-            </div>
-          </div>
-        {/if}
-
       {:else if phase === "assign"}
         <div class="assign-summary">
           <span class="assign-stats">
@@ -1225,11 +1172,12 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                 <th class="col-prog">{isAnime ? t('trackerImport.colEp') : t('trackerImport.colCh')}</th>
                 {#if !stubImport}<th class="col-src">{t('trackerImport.colSource')}</th>{/if}
                 <th class="col-stat">{stubImport ? t('trackerImport.colStatus') : t('trackerImport.colMatch')}</th>
+                <th class="col-caret"></th>
               </tr>
             </thead>
             <tbody>
               {#each assignRows as { e: entry, idx } (entry.remote.remoteId)}
-                <tr class:row-ok={entry.status === "found" || entry.status === "imported"} onmouseenter={() => hoveredEntry = { entry, idx }} onmouseleave={() => hoveredEntry = null}>
+                <tr class:row-ok={entry.status === "found" || entry.status === "imported"} class:entry-expanded={expandedIdx === idx} onclick={() => expandedIdx = expandedIdx === idx ? null : idx} onkeydown={(e) => { if (e.key === 'Enter') expandedIdx = expandedIdx === idx ? null : idx; }}>
                   <td class="col-check">
                     {#if entry.status === "no-match" || entry.status === "searching" || entry.status === "pending"}
                       <input
@@ -1237,7 +1185,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                         type="checkbox"
                         checked={selectedIds.includes(entry.remote.remoteId)}
                         disabled={entry.status === "searching"}
-                        onchange={() => toggleRow(entry.remote.remoteId)}
+                        onchange={(e) => { e.stopPropagation(); toggleRow(entry.remote.remoteId); }}
                       />
                     {/if}
                   </td>
@@ -1275,7 +1223,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                           class="src-select"
                           value={entry.sourceId ?? targetSource?.id ?? ""}
                           disabled={entry.status === "searching" || retryingIds.includes(entry.remote.remoteId)}
-                          onchange={(e) => void searchRow(entry.remote.remoteId, (e.currentTarget as HTMLSelectElement).value)}
+                          onchange={(e) => { e.stopPropagation(); void searchRow(entry.remote.remoteId, (e.currentTarget as HTMLSelectElement).value); }}
                         >
                           {#each assignSources as src}
                             <option value={src.id}>{sourceLabel(src)}</option>
@@ -1293,7 +1241,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                         {:else if entry.status === "found"}
                           <Check size={13} weight="bold" style="color:var(--color-success)" />
                           <span class="entry-done">{stubImport ? t('trackerImport.ready') : t('trackerImport.matched')}</span>
-                          <button class="entry-exclude-btn" onclick={() => excludeEntry(idx)} title={t('trackerImport.skipTitle')}>
+                          <button class="entry-exclude-btn" onclick={(e) => { e.stopPropagation(); excludeEntry(idx); }} title={t('trackerImport.skipTitle')}>
                             <X size={10} weight="bold" />
                           </button>
                         {:else if entry.status === "imported"}
@@ -1302,25 +1250,90 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                         {:else if entry.status === "failed"}
                           <Warning size={13} weight="light" style="color:var(--color-error)" />
                           <span class="entry-fail" title={entry.error}>{sourceErrorLabel(entry.error)}</span>
-                          <button class="entry-exclude-btn" onclick={() => void retryImport(entry.remote.remoteId)} title={t('trackerImport.retryImport')}>
+                          <button class="entry-exclude-btn" onclick={(e) => { e.stopPropagation(); void retryImport(entry.remote.remoteId); }} title={t('trackerImport.retryImport')}>
                             <ArrowsClockwise size={11} weight="bold" />
                           </button>
                         {:else if entry.status === "skipped"}
                           <span class="entry-no-match">{t('trackerImport.skipped')}</span>
                         {:else}
                           <span class="entry-no-match">{t('trackerImport.noMatch')}</span>
-                          <button class="entry-exclude-btn" onclick={() => excludeEntry(idx)} title={t('trackerImport.skipTitle')}>
+                          <button class="entry-exclude-btn" onclick={(e) => { e.stopPropagation(); excludeEntry(idx); }} title={t('trackerImport.skipTitle')}>
                             <X size={10} weight="bold" />
                           </button>
                         {/if}
                       </div>
                     </td>
+                    <td class="col-caret">
+                      <div class="entry-expand-wrap">
+                        {#if expandedIdx === idx}
+                          <CaretDown size={20} weight="fill" style="flex-shrink:0;color:var(--text-faint);" />
+                        {:else}
+                          <CaretRight size={20} weight="fill" style="flex-shrink:0;color:var(--text-faint);" />
+                        {/if}
+                      </div>
+                    </td>
                   </tr>
+                  {#if expandedIdx === idx}
+                    <tr class="entry-expanded-row">
+                      <td colspan="6">
+                        <div class="entry-expanded">
+                          <div class="entry-expanded-head">
+                            <span class="entry-expanded-label">{t('trackerImport.detailTracker')}</span>
+                            <span class="entry-expanded-label">{t('trackerImport.detailSource')}</span>
+                          </div>
+                          <div class="entry-expanded-bodies">
+                            <div class="entry-expanded-body">
+                              <div class="entry-expanded-cover">
+                                <Thumbnail src={entry.remote.coverUrl ?? ""} alt={displayTitle(entry.remote)} class="entry-expanded-cover-img" />
+                              </div>
+                              <div class="entry-expanded-text">
+                                <div class="entry-expanded-title">{displayTitle(entry.remote)}</div>
+                                {#if entry.remote.titleRomaji}
+                                  <div class="entry-expanded-sub">{entry.remote.titleRomaji}</div>
+                                {/if}
+                                {#if entry.remote.titleEnglish && entry.remote.titleEnglish !== entry.remote.title}
+                                  <div class="entry-expanded-sub">{entry.remote.titleEnglish}</div>
+                                {/if}
+                                {#if entry.remote.aliases?.length}
+                                  <div class="entry-expanded-aliases">
+                                    <span class="entry-expanded-alias-label">{t('trackerImport.detailAliases')}:</span>
+                                    {#each entry.remote.aliases as alias}
+                                      <span class="entry-expanded-alias">{alias}</span>
+                                    {/each}
+                                  </div>
+                                {/if}
+                                <div class="entry-expanded-meta">
+                                  <span>{t('trackerImport.detailRemoteId')} {entry.remote.remoteId}</span>
+                                  <span>{t('trackerImport.detailStatus')} {entry.remote.status}</span>
+                                  <span>{t('trackerImport.detailProgress')} {entry.remote.progress}</span>
+                                </div>
+                              </div>
+                            </div>
+                            {#if entry.match}
+                              <div class="entry-expanded-body">
+                                <div class="entry-expanded-cover">
+                                  <Thumbnail src={entry.match.thumbnailUrl} alt={entry.match.title} class="entry-expanded-cover-img" />
+                                </div>
+                                <div class="entry-expanded-text">
+                                  <div class="entry-expanded-title">{entry.match.title}</div>
+                                  {#if entry.match.author}
+                                    <div class="entry-expanded-sub">{entry.match.author}</div>
+                                  {/if}
+                                  {#if entry.match.description}
+                                    <div class="entry-expanded-desc">{entry.match.description}</div>
+                                  {/if}
+                                </div>
+                              </div>
+                            {/if}
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  {/if}
               {/each}
             </tbody>
           </table>
         </div>
-
         <div class="review-actions">
           <div class="dry-run">
             <span>{t('trackerImport.dryRun')}</span>
@@ -1473,8 +1486,9 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   .resume-sub { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
 
   .entry-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--sp-2); display: flex; flex-direction: column; gap: 1px; }
-  .entry-row { display: flex; align-items: center; gap: var(--sp-3); padding: 7px var(--sp-3); border-radius: var(--radius-md); border: 1px solid transparent; transition: background var(--t-fast); }
+  .entry-row { display: flex; align-items: center; gap: var(--sp-3); padding: 7px var(--sp-3); border-radius: var(--radius-md); border: 1px solid transparent; transition: background var(--t-fast); cursor: pointer; }
   .entry-row:hover { background: var(--bg-raised); }
+  .entry-row:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
   .entry-imported { opacity: 0.5; }
   .entry-already { opacity: 0.65; }
   .entry-failed { border-color: rgba(180,60,60,0.15); background: rgba(180,60,60,0.04); }
@@ -1497,21 +1511,22 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   .entry-exclude-btn { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--radius-sm); color: var(--text-faint); background: none; border: none; cursor: pointer; transition: color var(--t-base), background var(--t-base); flex-shrink: 0; }
   .entry-exclude-btn:hover { color: var(--color-error); background: var(--bg-raised); }
 
-  .entry-detail { margin: var(--sp-2) var(--sp-4) 0; border: 1px solid var(--border-dim); border-radius: var(--radius-md); background: var(--bg-surface); overflow: hidden; }
-  .entry-detail-head { display: flex; gap: var(--sp-4); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border-dim); background: var(--bg-overlay); font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
-  .entry-detail-label { flex: 1; text-align: center; }
-  .entry-detail-bodies { display: flex; gap: var(--sp-3); padding: var(--sp-3); }
-  .entry-detail-body { flex: 1; display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
-  .entry-detail-cover { width: 96px; height: 144px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
-  :where(.entry-detail-cover) :global(.entry-detail-cover-img) { width: 100%; height: 100%; object-fit: cover; }
-  .entry-detail-text { flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: var(--sp-1); }
-  .entry-detail-title { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .entry-detail-sub { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .entry-detail-aliases { margin-top: var(--sp-1); }
-  .entry-detail-alias-label { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
-  .entry-detail-alias { display: inline-block; font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-secondary); background: var(--bg-raised); border: 1px solid var(--border-dim); border-radius: var(--radius-sm); padding: 1px 6px; margin: 1px 4px 1px 0; }
-  .entry-detail-desc { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); line-height: 1.4; white-space: pre-wrap; }
-  .entry-detail-meta { margin-top: auto; font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); display: flex; gap: var(--sp-3); flex-wrap: wrap; }
+  .entry-expanded { border: 1px solid var(--border-base); border-radius: var(--radius-md); background: var(--bg-surface); overflow: hidden; box-shadow: var(--frost-shadow); }
+  .entry-expanded-head { display: flex; gap: var(--sp-4); padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--border-dim); background: var(--bg-overlay); font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
+  .entry-expanded-label { flex: 1; text-align: center; }
+  .entry-expanded-bodies { display: flex; gap: var(--sp-3); padding: var(--sp-3); }
+  .entry-expanded-body { flex: 1; display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+  .entry-expanded-cover { width: 96px; height: 144px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
+  :where(.entry-expanded-cover) :global(.entry-expanded-cover-img) { width: 100%; height: 100%; object-fit: cover; }
+  .entry-expanded-text { flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; gap: var(--sp-1); }
+  .entry-expanded-title { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-primary); overflow-wrap: break-word; word-break: break-word; }
+  .entry-expanded-sub { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-secondary); overflow-wrap: break-word; word-break: break-word; }
+  .entry-expanded-aliases { margin-top: var(--sp-1); }
+  .entry-expanded-alias-label { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
+  .entry-expanded-alias { display: inline-block; font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-secondary); background: var(--bg-raised); border: 1px solid var(--border-dim); border-radius: var(--radius-sm); padding: 1px 6px; margin: 1px 4px 1px 0; }
+  .entry-expanded-desc { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); line-height: 1.4; white-space: pre-wrap; }
+  .entry-expanded-meta { margin-top: auto; font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); display: flex; gap: var(--sp-3); flex-wrap: wrap; }
+  .entry-expanded-row td { padding: 0; }
 
   .assign-summary { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--border-dim); flex-shrink: 0; font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
   .assign-stats { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: wrap; }
@@ -1553,7 +1568,8 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
   .col-check { width: 32px; }
   .col-prog { width: 44px; font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); }
   .col-src { width: 220px; }
-  .col-stat { width: 148px; }
+  .col-stat { width: 110px; }
+  .col-caret { width: 40px; text-align: center; }
   .stat-cell { display: flex; align-items: center; gap: 4px; }
   .col-src .src-select { width: 100%; max-width: none; }
   .src-static { font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }

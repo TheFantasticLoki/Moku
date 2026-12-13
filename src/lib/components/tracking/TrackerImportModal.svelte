@@ -858,6 +858,7 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
         title: displayTitle(e.remote),
         titleEnglish: e.remote.titleEnglish,
         titleRomaji: e.remote.titleRomaji,
+        titleNative: e.remote.titleNative,
         url: e.remote.url,
         result: e.status,
         error: e.error ?? null,
@@ -1343,6 +1344,9 @@ import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
                                 {/if}
                                 {#if entry.remote.titleEnglish && entry.remote.titleEnglish !== entry.remote.title}
                                   <div class="entry-expanded-sub">{entry.remote.titleEnglish}</div>
+                                {/if}
+                                {#if entry.remote.titleNative && entry.remote.titleNative !== entry.remote.title}
+                                  <div class="entry-expanded-sub">{entry.remote.titleNative}</div>
                                 {/if}
                                 {#if entry.remote.aliases?.length}
                                   <div class="entry-expanded-aliases">

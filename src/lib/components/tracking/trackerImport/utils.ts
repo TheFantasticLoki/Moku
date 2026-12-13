@@ -27,7 +27,7 @@ export function statusToTrack(statusMap: { remoteKey: string; value: number }[],
 
 export function searchQueries(remote: TrackerLibraryEntry): string[] {
   const out: string[] = [];
-  for (const t of [remote.titleEnglish, remote.titleRomaji, remote.title, ...(remote.aliases ?? [])]) {
+  for (const t of [remote.titleEnglish, remote.titleRomaji, remote.titleNative, remote.title, ...(remote.aliases ?? [])]) {
     const s = (t ?? "").trim();
     if (s && !out.includes(s)) out.push(s);
   }
@@ -42,6 +42,8 @@ export function displaySub(remote: TrackerLibraryEntry): string | null {
   const primary = displayTitle(remote);
   const romaji = (remote.titleRomaji ?? "").trim();
   if (romaji && romaji !== primary) return romaji;
+  const native = (remote.titleNative ?? "").trim();
+  if (native && native !== primary) return native;
   return null;
 }
 

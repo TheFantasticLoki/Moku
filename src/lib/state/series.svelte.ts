@@ -200,14 +200,13 @@ class SeriesStore {
     const fresh  = !force && this.#rawChapters.has(key) && now - stalest < CHAPTER_TTL_MS
 
     if (fresh) return
-    if (!mediaId) { this.#errors = new Map(this.#errors).set(key, `loadChapters: no mediaId for ${key}`); return }
+    if (!mediaId) { this.#errors.set(key, `loadChapters: no mediaId for ${key}`); return }
 
     this.#abortCtrls.get(key)?.abort()
     const ctrl = new AbortController()
     this.#abortCtrls.set(key, ctrl)
 
-    this.#loading = new Set([...this.#loading, key])
-    this.#errors  = new Map(this.#errors)
+    this.#loading.add(key)
     this.#errors.delete(key)
 
     try {
@@ -216,7 +215,7 @@ class SeriesStore {
       if (!entry) throw new Error(`Media ${mediaId} not found`)
 
       const nodes = applyProgress(entry.chapters.map((c, i) => mapChapter(c, key, i)), entry.readingProgress)
-      this.#rawChapters = new Map(this.#rawChapters).set(key, nodes)
+      this.#rawChapters.set(key, nodes)
       this.#fetchedAt.set(key, Date.now())
       void this.#loadResumePoint(key, mediaId, entry)
     } catch (e: unknown) {
@@ -225,12 +224,10 @@ class SeriesStore {
       const msg = info
         ? (info.cloudflare ? t('series.errors.cloudflare') : `${info.label} — ${info.message}`)
         : (e instanceof Error ? e.message : String(e))
-      this.#errors = new Map(this.#errors).set(key, msg)
+      this.#errors.set(key, msg)
     } finally {
       if (!ctrl.signal.aborted) {
-        const next = new Set(this.#loading)
-        next.delete(key)
-        this.#loading = next
+        this.#loading.delete(key)
       }
     }
   }
@@ -257,10 +254,10 @@ class SeriesStore {
   reset() {
     for (const c of this.#abortCtrls.values()) c.abort()
     this.#abortCtrls.clear()
-    this.#rawChapters = new Map()
+    this.#rawChapters.clear()
     this.#fetchedAt.clear()
     this.bookmarks = []
-    this.acknowledgedUpdates = new Set()
+    this.acknowledgedUpdates.clear()
     this.activeManga = null
     this.previewManga = null
     this.activeChapter = null
@@ -273,7 +270,7 @@ class SeriesStore {
   ingestEntry(mangaId: string, entry: LibraryEntry) {
     if (this.#rawChapters.has(mangaId) && (Date.now() - (this.#fetchedAt.get(mangaId) ?? 0)) < CHAPTER_TTL_MS) return
     const nodes = applyProgress(entry.chapters.map((c, i) => mapChapter(c, mangaId, i)), entry.readingProgress)
-    this.#rawChapters = new Map(this.#rawChapters).set(mangaId, nodes)
+    this.#rawChapters.set(mangaId, nodes)
     this.#fetchedAt.set(mangaId, Date.now())
   }
 
@@ -281,19 +278,19 @@ class SeriesStore {
     if (this.#rawChapters.has(key) && (Date.now() - (this.#fetchedAt.get(key) ?? 0)) < CHAPTER_TTL_MS) return
     if (!info.chapters) return
     const nodes = info.chapters.map((c, i) => mapChapter(c, key, i))
-    this.#rawChapters = new Map(this.#rawChapters).set(key, nodes)
+    this.#rawChapters.set(key, nodes)
     this.#fetchedAt.set(key, Date.now())
   }
 
   patchChapters(mangaId: string, updater: (chapters: Chapter[]) => Chapter[]) {
     const current = this.#rawChapters.get(mangaId)
     if (!current) return
-    this.#rawChapters = new Map(this.#rawChapters).set(mangaId, updater(current))
+    this.#rawChapters.set(mangaId, updater(current))
   }
 
   reconcileDownloadsCompleted(doneIds: Set<string>) {
     if (doneIds.size === 0) return
-    let next: Map<string, Chapter[]> | null = null
+    let changed = false
     for (const [mangaId, list] of this.#rawChapters) {
       if (!list.some(c => doneIds.has(c.id) && !c.downloaded)) continue
       const patched = list.map(c => {
@@ -301,11 +298,13 @@ class SeriesStore {
         clearPageCache(c.id)
         return { ...c, downloaded: true }
       })
-      next ??= new Map(this.#rawChapters)
-      next.set(mangaId, patched)
+      if (patched !== list) {
+        this.#rawChapters.set(mangaId, patched)
+        changed = true
+      }
       this.#fetchedAt.delete(mangaId)
     }
-    if (next) this.#rawChapters = next
+    if (changed) void 0
   }
 
   markChaptersDeleted(mangaId: string, chapterIds: string[]) {
@@ -338,7 +337,7 @@ class SeriesStore {
 
   acknowledgeUpdate(mangaId: string) {
     if (this.acknowledgedUpdates.has(mangaId)) return
-    this.acknowledgedUpdates = new Set([...this.acknowledgedUpdates, mangaId])
+    this.acknowledgedUpdates.add(mangaId)
   }
 
   getPref<K extends keyof MangaPrefs>(mangaId: string, key: K): MangaPrefs[K] {

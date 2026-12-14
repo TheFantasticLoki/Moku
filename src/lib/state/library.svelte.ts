@@ -4,6 +4,8 @@ import type { Folder, LibraryEntry } from "#lib/server-adapters/types.ts";
 import { settingsState, updateSettings } from "#lib/state/settings.svelte.ts";
 import { tsunagu } from "#lib/server-adapters/tsunagu/index.ts";
 
+const titleCollator = new Intl.Collator();
+
 export type LibrarySortOption =
   | "az"
   | "unreadCount"
@@ -202,7 +204,7 @@ class LibraryState {
         case "totalChapters":  return (b.chapters?.totalCount ?? 0) - (a.chapters?.totalCount ?? 0);
         case "latestFetched":  return Number(b.latestFetchedChapter?.uploadDate ?? 0) - Number(a.latestFetchedChapter?.uploadDate ?? 0);
         case "latestUploaded": return Number(b.latestUploadedChapter?.uploadDate ?? 0) - Number(a.latestUploadedChapter?.uploadDate ?? 0);
-        default:               return a.title.localeCompare(b.title);
+        default:               return titleCollator.compare(a.title, b.title);
       }
     });
 

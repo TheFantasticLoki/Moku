@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte'
   import { CheckSquare, Trash, Folder, FolderPlus, FolderMinus, ImageSquare, BookOpenText, FilmSlate } from 'phosphor-svelte'
   import { pressOnKey } from '#lib/core/ui/pressable.ts'
   import Thumbnail from '#lib/components/shared/manga/Thumbnail.svelte'
@@ -58,19 +59,21 @@
   let visibleCount = $state(PAGE)
   let sentinel: HTMLDivElement | undefined = $state()
   let observer: IntersectionObserver | null = null
-  let prevItemsLen = 0
+  let prevTab: string | null = null
 
   const renderedItems = $derived(items.slice(0, visibleCount))
   const hasMore       = $derived(visibleCount < items.length)
 
   $effect(() => {
-    // Only reset visibleCount when the filtered result set meaningfully
-    // changes (different length), not on every items reference change
-    // (e.g. search keystrokes that don't change result count).
-    if (items.length !== prevItemsLen) {
-      prevItemsLen = items.length
+    // Reset the page depth on tab change; on reloads only clamp it when the
+    // list got shorter, so background reloads keep the scroll position.
+    const len = items.length
+    if (tab !== prevTab) {
+      prevTab = tab
       visibleCount = PAGE
+      return
     }
+    if (len < untrack(() => visibleCount)) visibleCount = Math.max(PAGE, len)
   })
 
   $effect(() => {

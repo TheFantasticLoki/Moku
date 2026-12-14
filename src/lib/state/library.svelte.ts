@@ -78,13 +78,13 @@ class LibraryState {
     return map;
   });
 
-  get uncategorizedManga(): Manga[] {
+  uncategorizedManga = $derived.by((): Manga[] => {
     const inAnyFolder = new Set<string>();
     for (const mangas of Object.values(this.folderMembership)) {
       for (const m of mangas) inAnyFolder.add(m.id);
     }
     return this.items.filter(m => m.inLibrary && !inAnyFolder.has(m.id));
-  }
+  });
 
   // A folder with no designated content types shows under every type.
   folderMatchesType = (f: Folder): boolean => {

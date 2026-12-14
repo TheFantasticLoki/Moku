@@ -58,13 +58,19 @@
   let visibleCount = $state(PAGE)
   let sentinel: HTMLDivElement | undefined = $state()
   let observer: IntersectionObserver | null = null
+  let prevItemsLen = 0
 
   const renderedItems = $derived(items.slice(0, visibleCount))
   const hasMore       = $derived(visibleCount < items.length)
 
   $effect(() => {
-    items
-    visibleCount = PAGE
+    // Only reset visibleCount when the filtered result set meaningfully
+    // changes (different length), not on every items reference change
+    // (e.g. search keystrokes that don't change result count).
+    if (items.length !== prevItemsLen) {
+      prevItemsLen = items.length
+      visibleCount = PAGE
+    }
   })
 
   $effect(() => {
@@ -84,6 +90,7 @@
   }
 
   $effect(() => {
+    if (!movePanelOpen) return
     document.addEventListener('mousedown', onDocDown, true)
     return () => document.removeEventListener('mousedown', onDocDown, true)
   })

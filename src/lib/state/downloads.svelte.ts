@@ -353,9 +353,15 @@ class DownloadStore {
     }
     this.queue = newQueue;
     try {
+      let failed = false;
       for (const idx of selectedIndices) {
+        if (failed) break;
         const to = direction === "up" ? Math.max(0, idx - step) : Math.min(queue.length - 1, idx + step);
-        await tsunagu.reorderDownload(queue[idx].mediaId, queue[idx].chapterId, to);
+        try {
+          await tsunagu.reorderDownload(queue[idx].mediaId, queue[idx].chapterId, to);
+        } catch {
+          failed = true;
+        }
       }
       await this.poll();
     } catch { await this.poll(); }
@@ -391,12 +397,21 @@ class DownloadStore {
     this.queue = newQueue;
     const last = this.queue.length - 1;
     try {
+      let failed = false;
       if (edge === "top") {
-        for (let i = 0; i < pinned.length; i++)
-          await tsunagu.reorderDownload(pinned[i].mediaId, pinned[i].chapterId, first + i);
+        for (let i = 0; i < pinned.length; i++) {
+          if (failed) break;
+          try {
+            await tsunagu.reorderDownload(pinned[i].mediaId, pinned[i].chapterId, first + i);
+          } catch { failed = true; }
+        }
       } else {
-        for (let i = 0; i < pinned.length; i++)
-          await tsunagu.reorderDownload(pinned[i].mediaId, pinned[i].chapterId, last - (pinned.length - 1 - i));
+        for (let i = 0; i < pinned.length; i++) {
+          if (failed) break;
+          try {
+            await tsunagu.reorderDownload(pinned[i].mediaId, pinned[i].chapterId, last - (pinned.length - 1 - i));
+          } catch { failed = true; }
+        }
       }
       await this.poll();
     } catch { await this.poll(); }
@@ -439,8 +454,12 @@ class DownloadStore {
     const newQueue = [...active, ...reorderedMoveable];
     this.queue = newQueue;
     try {
+      let failed = false;
       for (let i = 0; i < reorderedMoveable.length; i++) {
-        await tsunagu.reorderDownload(reorderedMoveable[i].mediaId, reorderedMoveable[i].chapterId, first + i);
+        if (failed) break;
+        try {
+          await tsunagu.reorderDownload(reorderedMoveable[i].mediaId, reorderedMoveable[i].chapterId, first + i);
+        } catch { failed = true; }
       }
       await this.poll();
     } catch { await this.poll(); }
@@ -459,8 +478,12 @@ class DownloadStore {
     const newQueue    = [...active, ...seriesItems, ...rest];
     this.queue = newQueue;
     try {
+      let failed = false;
       for (let i = 0; i < seriesItems.length; i++) {
-        await tsunagu.reorderDownload(seriesItems[i].mediaId, seriesItems[i].chapterId, first + i);
+        if (failed) break;
+        try {
+          await tsunagu.reorderDownload(seriesItems[i].mediaId, seriesItems[i].chapterId, first + i);
+        } catch { failed = true; }
       }
       await this.poll();
     } catch { await this.poll(); }
@@ -480,8 +503,12 @@ class DownloadStore {
     this.queue = newQueue;
     const last = this.queue.length - 1;
     try {
+      let failed = false;
       for (let i = 0; i < seriesItems.length; i++) {
-        await tsunagu.reorderDownload(seriesItems[i].mediaId, seriesItems[i].chapterId, last - (seriesItems.length - 1 - i));
+        if (failed) break;
+        try {
+          await tsunagu.reorderDownload(seriesItems[i].mediaId, seriesItems[i].chapterId, last - (seriesItems.length - 1 - i));
+        } catch { failed = true; }
       }
       await this.poll();
     } catch { await this.poll(); }
@@ -504,8 +531,12 @@ class DownloadStore {
     }
     this.queue = newQueue;
     try {
+      let failed = false;
       for (let k = 0; k < seriesIndices.length; k++) {
-        await tsunagu.reorderDownload(reversedItems[k].mediaId, reversedItems[k].chapterId, seriesIndices[k]);
+        if (failed) break;
+        try {
+          await tsunagu.reorderDownload(reversedItems[k].mediaId, reversedItems[k].chapterId, seriesIndices[k]);
+        } catch { failed = true; }
       }
       await this.poll();
     } catch { await this.poll(); }

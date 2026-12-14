@@ -44,6 +44,8 @@
 
   $effect(() => {
     if (!el) return;
+    // Track items so the effect re-runs when menu contents change.
+    void items.length;
     const zoom      = getZoom();
     const style     = getComputedStyle(document.documentElement);
     const sidebarW  = parseFloat(style.getPropertyValue('--sidebar-width'))  || 52;
@@ -68,8 +70,14 @@
     requestAnimationFrame(() => {
       const zoom = getZoom();
       const vw   = window.innerWidth / zoom;
+      // Measure unscaled offsetWidth before applying .sub-flip so initial
+      // scaleIn frames (0.97 scale) don't miscalculate edge overflow.
       const rect = sub.getBoundingClientRect();
-      if (rect.right / zoom > vw) sub.classList.add("sub-flip");
+      const subW = sub.offsetWidth;
+      const subH = sub.offsetHeight;
+      const parentRect = sub.parentElement?.getBoundingClientRect() ?? rect;
+      const rightEdge = parentRect.left + subW;
+      if (rightEdge / zoom > vw) sub.classList.add("sub-flip");
       else sub.classList.remove("sub-flip");
     });
   });

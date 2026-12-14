@@ -41,6 +41,18 @@
   let dragTabId:      string|null  = $state(null)
   let dragOverTabId:  string|null  = $state(null)
 
+  function containerOffset(): { left: number; top: number } {
+    const el = tabsEl
+    if (!el) return { left: 0, top: 0 }
+    const rect = el.getBoundingClientRect()
+    return { left: rect.left, top: rect.top }
+  }
+
+  function ctxPos(e: MouseEvent, extraY = 0): { x: number; y: number } {
+    const { left, top } = containerOffset()
+    return { x: e.clientX - left, y: e.clientY - top + extraY }
+  }
+
   $effect(() => {
     libraryState.syncFromSettings(settingsState.settings)
     loadLibrary()
@@ -62,7 +74,7 @@
   function openCtx(e: MouseEvent, m: Manga) {
     if (libraryState.selectMode) { libraryState.toggleSelect(m.id); return }
     e.preventDefault()
-    ctx = { x: e.clientX - SIDEBAR_W, y: e.clientY - TITLEBAR_H, manga: m }
+    ctx = { ...ctxPos(e), manga: m }
   }
 
   async function doRemove(m: Manga) {
@@ -271,7 +283,8 @@
 
   function openTabCtx(e: MouseEvent, id: string) {
     e.preventDefault()
-    tabCtx = { x: e.clientX - SIDEBAR_W, y: e.clientY - TITLEBAR_H + 8, id }
+    const { x, y } = ctxPos(e, 8)
+    tabCtx = { x, y, id }
   }
 
   function toggleTabHidden(id: string) {
@@ -406,7 +419,7 @@
   oncontextmenu={(e) => {
     if ((e.target as HTMLElement).closest('button')) return
     e.preventDefault()
-    emptyCtx = { x: e.clientX - SIDEBAR_W, y: e.clientY - TITLEBAR_H }
+    emptyCtx = ctxPos(e)
   }}
 >
   {#if libraryState.error}

@@ -70,13 +70,13 @@ class LibraryState {
     return this.folders.find(f => f.name === this.COMPLETED_NAME)?.id ?? null;
   }
 
-  get folderMangaMap(): Map<string, Manga[]> {
+  folderMangaMap = $derived.by((): Map<string, Manga[]> => {
     const map = new Map<string, Manga[]>();
     for (const folder of this.folders) {
       map.set(folder.id, this.folderMembership[folder.id] ?? []);
     }
     return map;
-  }
+  });
 
   get uncategorizedManga(): Manga[] {
     const inAnyFolder = new Set<string>();

@@ -41,6 +41,16 @@
   let dragTabId:      string|null  = $state(null)
   let dragOverTabId:  string|null  = $state(null)
 
+  const SEARCH_DEBOUNCE_MS = 150
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+
+  function onSearchInput(q: string) {
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(() => { libraryState.filter.query = q }, SEARCH_DEBOUNCE_MS)
+  }
+
+  $effect(() => () => clearTimeout(searchTimer))
+
   function containerOffset(): { left: number; top: number } {
     const el = tabsEl
     if (!el) return { left: 0, top: 0 }
@@ -460,7 +470,7 @@
       {filterPanelOpen}
       bind:tabsEl
       onTabChange={(id) => libraryState.tab = id}
-      onSearchChange={(q) => libraryState.filter.query = q}
+      onSearchChange={onSearchInput}
       onSortChange={(mode) => libraryState.setTabSort(libraryState.tab, mode)}
       onSortDirToggle={() => libraryState.toggleTabSortDir(libraryState.tab)}
       onSortPanelToggle={() => sortPanelOpen = !sortPanelOpen}

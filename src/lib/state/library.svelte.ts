@@ -394,6 +394,20 @@ export function mapEntryToManga(entry: LibraryEntry): Manga {
   } as Manga;
 }
 
+// Field-by-field equality; nested values (chapters, genre, tags, metadata,
+// trackLinks, latestUploadedChapter) are compared by JSON.
+function sameManga(a: Manga, b: Manga): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    const x = (a as any)[k];
+    const y = (b as any)[k];
+    if (x === y) continue;
+    if (x && y && typeof x === "object" && typeof y === "object" && JSON.stringify(x) === JSON.stringify(y)) continue;
+    return false;
+  }
+  return true;
+}
+
 const LIBRARY_TTL_MS = 20_000;
 let lastLibraryLoad = 0;
 let inFlight: Promise<void> | null = null;
@@ -432,6 +446,13 @@ export async function loadLibrary(force = false) {
       const seen = new Set(items.map(m => m.id));
       for (const o of orphans) {
         if (!seen.has(o.id)) items.push(mapEntryToManga(o));
+      }
+      // Keep the previous object for unchanged titles so cards keyed by id
+      // see the same `m` and skip re-rendering.
+      const prevById = new Map(libraryState.items.map(m => [m.id, m]));
+      for (let i = 0; i < items.length; i++) {
+        const prev = prevById.get(items[i].id);
+        if (prev && sameManga(prev, items[i])) items[i] = prev;
       }
       libraryState.items = items;
 

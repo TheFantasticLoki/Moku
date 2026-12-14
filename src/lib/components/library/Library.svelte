@@ -112,9 +112,7 @@
       const downloaded  = (entry?.chapters ?? []).filter(c => c.downloaded).map(c => c.id)
       if (!downloaded.length) return
       await tsunagu.deleteDownloads(m.id, downloaded)
-      libraryState.items = libraryState.items.map(x =>
-        x.id === m.id ? { ...x, downloadCount: 0 } : x
-      )
+      libraryState.patchItem(m.id, { downloadCount: 0 })
       seriesState.markChaptersDeleted(m.id, downloaded)
     } catch (e) {
       addToast({ kind: 'error', title: t('library.toast.deleteDownloadsFailed'), body: `${m.title}: ${errorMessage(e)}` })

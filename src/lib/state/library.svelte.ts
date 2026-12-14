@@ -305,24 +305,29 @@ class LibraryState {
     this.folderFrecency = { ...this.folderFrecency, [folderId]: (this.folderFrecency[folderId] ?? 0) + 1 };
   }
 
-  patchUnreadCount(mediaId: string, delta: number) {
+  patchItem(mediaId: string, fields: Partial<Manga>) {
     let hit = false;
-    const next = this.items.map(m => {
+    const apply = (m: Manga): Manga => {
       if (m.id !== mediaId) return m;
       hit = true;
-      return { ...m, unreadCount: Math.max(0, (m.unreadCount ?? 0) + delta) };
-    });
-    if (hit) this.items = next;
+      return { ...m, ...fields };
+    };
+    const items = this.items.map(apply);
+    if (!hit) return;
+    this.items = items;
+    const next: Record<string, Manga[]> = {};
+    for (const [fid, list] of Object.entries(this.folderMembership)) next[fid] = list.map(apply);
+    this.folderMembership = next;
+  }
+
+  patchUnreadCount(mediaId: string, delta: number) {
+    const cur = this.items.find(m => m.id === mediaId);
+    if (cur) this.patchItem(mediaId, { unreadCount: Math.max(0, (cur.unreadCount ?? 0) + delta) });
   }
 
   patchDownloadCount(mediaId: string, delta: number) {
-    let hit = false;
-    const next = this.items.map(m => {
-      if (m.id !== mediaId) return m;
-      hit = true;
-      return { ...m, downloadCount: Math.max(0, (m.downloadCount ?? 0) + delta) };
-    });
-    if (hit) this.items = next;
+    const cur = this.items.find(m => m.id === mediaId);
+    if (cur) this.patchItem(mediaId, { downloadCount: Math.max(0, (cur.downloadCount ?? 0) + delta) });
   }
 
   enterSelect(id?: string) {

@@ -111,8 +111,11 @@ export class TauriAdapter implements PlatformAdapter {
 
   async pickExtensionFile(): Promise<{ name: string; bytes: Uint8Array } | null> {
     try {
-      const file = await invoke<{ name: string; bytes: number[] }>('pick_extension_file')
-      return { name: file.name, bytes: new Uint8Array(file.bytes) }
+      // Raw response: [name length: u32 LE][name UTF-8][file bytes].
+      const buf     = new Uint8Array(await invoke<ArrayBuffer>('pick_extension_file'))
+      const nameLen = new DataView(buf.buffer, buf.byteOffset, 4).getUint32(0, true)
+      const name    = new TextDecoder().decode(buf.subarray(4, 4 + nameLen))
+      return { name, bytes: buf.subarray(4 + nameLen) }
     } catch (e) {
       if (String(e).includes('Cancelled')) return null
       throw e

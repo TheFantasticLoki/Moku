@@ -617,6 +617,7 @@
     aps.resolving = true;
     const probe = await probeStream(mediaId, c.id);
     aps.resolving = false;
+    // Guard against chapter switching mid-load (split-brain protection).
     if (c.id !== chapter?.id) return;
 
     const [src, progress] = await Promise.all([

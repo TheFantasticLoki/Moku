@@ -251,7 +251,7 @@
     function onOutside(e: MouseEvent) {
       if (!(e.target as HTMLElement).closest(".filter-wrap")) filterOpen = false;
     }
-    setTimeout(() => document.addEventListener("mousedown", onOutside, true), 0);
+    document.addEventListener("mousedown", onOutside, true);
     return () => document.removeEventListener("mousedown", onOutside, true);
   });
 
@@ -260,7 +260,7 @@
     function onOutside(e: MouseEvent) {
       if (!(e.target as HTMLElement).closest(".add-menu-wrap")) addMenuOpen = false;
     }
-    setTimeout(() => document.addEventListener("mousedown", onOutside, true), 0);
+    document.addEventListener("mousedown", onOutside, true);
     return () => document.removeEventListener("mousedown", onOutside, true);
   });
 

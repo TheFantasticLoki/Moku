@@ -149,7 +149,7 @@
             <ArrowLineUp size={12} weight="bold" />
           </button>
           <div class="move-step" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()} role="none">
-            <button class="sel-action-btn" disabled={downloadStore.batchWorking} onclick={(e) => { e.stopPropagation(); downloadStore.reorderSelected("up", moveBy); }} title={t("downloads.moveUp")}>
+            <button class="sel-action-btn" disabled={downloadStore.batchWorking} onclick={(e) => { e.stopPropagation(); downloadStore.reorderSelected("up", Math.max(1, Math.floor(Number(moveBy) || 1))); }} title={t("downloads.moveUp")}>
               <CaretUp size={12} weight="bold" />
             </button>
             <input
@@ -160,7 +160,7 @@
               onclick={(e) => e.stopPropagation()}
               onkeydown={(e) => e.stopPropagation()}
             />
-            <button class="sel-action-btn" disabled={downloadStore.batchWorking} onclick={(e) => { e.stopPropagation(); downloadStore.reorderSelected("down", moveBy); }} title={t("downloads.moveDown")}>
+            <button class="sel-action-btn" disabled={downloadStore.batchWorking} onclick={(e) => { e.stopPropagation(); downloadStore.reorderSelected("down", Math.max(1, Math.floor(Number(moveBy) || 1))); }} title={t("downloads.moveDown")}>
               <CaretDown size={12} weight="bold" />
             </button>
           </div>

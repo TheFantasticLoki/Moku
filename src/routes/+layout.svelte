@@ -184,7 +184,6 @@
 		Math.max(0.6, Math.min(4, settingsState.settings.uiZoom ?? 1.0)),
 	)
 	$effect(() => {
-		document.documentElement.style.zoom = String(uiZoomFactor)
 		document.documentElement.style.setProperty('--ui-zoom-factor', String(uiZoomFactor))
 	})
 
@@ -422,7 +421,6 @@
 		flex: 1;
 		overflow: hidden;
 		background: var(--bg-surface);
-		transform: translateZ(0);
 		contain: layout style;
 		min-height: 0;
 		min-width: 0;

@@ -507,6 +507,7 @@
     }
 
     let raf = 0, t0 = -1, paused = false
+    let stampsReady = false
 
     function frame(now: number) {
       if (paused) { raf = 0; return }
@@ -514,7 +515,10 @@
       if (!live) return
       const { cards, trigs, stamps, vignette, CW, CH, scale } = live
       if (CW <= 0 || CH <= 0 || vignette.width <= 0 || vignette.height <= 0) return
-      if (stamps.some(s => s.width <= 0 || s.height <= 0)) return
+      if (!stampsReady) {
+        stampsReady = stamps.every(s => s.width > 0 && s.height > 0)
+        if (!stampsReady) return
+      }
       if (t0 < 0) t0 = now
       if (showFps) tickFps(now)
       drawFrame(ctx, (now - t0) / 1000, CW, CH, scale, cards, trigs, stamps, vignette)
@@ -682,7 +686,7 @@
 
   @keyframes spIn        { from { opacity:0; transform:scale(1.015) } to { opacity:1; transform:scale(1) } }
   @keyframes spOut       { from { opacity:1; transform:scale(1) }     to { opacity:0; transform:scale(0.96) } }
-  @keyframes logoBreathe { 0%,100% { transform:scale(1); filter:drop-shadow(0 0 0px rgba(255,255,255,0)) } 50% { transform:scale(1.04); filter:drop-shadow(0 0 18px rgba(255,255,255,0.12)) } }
+  @keyframes logoBreathe { 0%,100% { transform:scale(1); opacity:1 } 50% { transform:scale(1.04); opacity:0.85 } }
   @keyframes hintFade    { 0%,100% { opacity:0.35 } 50% { opacity:0.7 } }
   @keyframes pinShake    { 0%,100% { transform:translateX(0) } 20%,60% { transform:translateX(-6px) } 40%,80% { transform:translateX(6px) } }
 

@@ -38,6 +38,7 @@
   let failed    = $state<Record<number, boolean>>({});
   const imgErrors = new Map<number, number>();
   let revokeQueue: string[] = [];
+  let revokeRaf = 0;
 
   let centerIdx   = $state(0);
   const aspectMap = new Map<number, number>();
@@ -53,14 +54,18 @@
     return slotList![idx];
   }
 
-  // keyed by page url so eviction reaches the shared caches
   function scheduleRevoke(pageUrl: string) {
     if (!pageUrl) return;
     revokeQueue.push(pageUrl);
-    requestAnimationFrame(() => {
-      const url = revokeQueue.shift();
-      if (url) { clearResolvedUrl(url); revokeBlobUrl(url); }
-    });
+    if (!revokeRaf) {
+      revokeRaf = requestAnimationFrame(() => {
+        revokeRaf = 0;
+        while (revokeQueue.length) {
+          const url = revokeQueue.shift();
+          if (url) { clearResolvedUrl(url); revokeBlobUrl(url); }
+        }
+      });
+    }
   }
 
   function loadPage(idx: number) {
@@ -450,7 +455,7 @@
 
 <style>
   .strip-slot {
-    width: max-content;
+    width: 100%;
     min-width: 100%;
     align-self: flex-start;
     display: flex;

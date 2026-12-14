@@ -161,6 +161,7 @@
   let startPosRef        = { current: "first" as "first" | "last" | "boundaryForward" | "boundaryBack" | "exact", exactPage: 1 };
   let tickTimer:     ReturnType<typeof setTimeout> | null = null;
   let progressTimer: ReturnType<typeof setTimeout> | null = null;
+  let containerRectCache: { left: number; top: number; width: number; height: number } | null = null;
 
   $effect(() => {
     if (rawStyle !== "auto" || !wideContainer || !readerState.pageUrls.length) return;
@@ -701,8 +702,6 @@
 
 <div
   class="root"
-  let containerRectCache: { left: number; top: number; width: number; height: number } | null = null
-
   class:containerized
   class:ui-unzoom={!containerized}
   class:bar-left={barPosition === "left"}

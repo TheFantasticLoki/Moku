@@ -29,9 +29,9 @@ export type LibraryStatusFilter =
 export type LibraryTrackerStatusFilter = "ALL" | number;
 
 class LibraryState {
-  items   = $state<Manga[]>([]);
-  folders = $state<Folder[]>([]);
-  folderMembership = $state<Record<string, Manga[]>>({});
+  items   = $state.raw<Manga[]>([]);
+  folders = $state.raw<Folder[]>([]);
+  folderMembership = $state.raw<Record<string, Manga[]>>({});
   loading    = $state(false);
   error      = $state<string | null>(null);
   refreshing = $state(false);

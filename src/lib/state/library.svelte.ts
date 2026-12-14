@@ -107,9 +107,9 @@ class LibraryState {
     return ordered;
   });
 
-  get visibleTabIds(): string[] {
+  visibleTabIds = $derived.by((): string[] => {
     return this.allTabIds.filter(id => !this.hiddenTabs.has(id));
-  }
+  });
 
   visibleFolders = $derived.by((): Folder[] => {
     const pinned   = this.pinnedTabOrder;

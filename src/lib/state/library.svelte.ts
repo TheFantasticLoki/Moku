@@ -111,7 +111,7 @@ class LibraryState {
     return this.allTabIds.filter(id => !this.hiddenTabs.has(id));
   }
 
-  get visibleFolders(): Folder[] {
+  visibleFolders = $derived.by((): Folder[] => {
     const pinned   = this.pinnedTabOrder;
     const defId    = this.defaultFolderId;
     const folders  = this.folders.filter(f => !this.hiddenTabs.has(f.id) && this.folderMatchesType(f));
@@ -122,7 +122,7 @@ class LibraryState {
       const pd = pinOrder(a.id) - pinOrder(b.id);
       return pd !== 0 ? pd : a.sortOrder - b.sortOrder;
     });
-  }
+  });
 
   private matchesContentType = (m: Manga): boolean => {
     const ct = settingsState.settings.contentTypeFilter;

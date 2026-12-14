@@ -22,9 +22,22 @@ fn unix_now() -> u64 {
         .as_secs()
 }
 
+// The JS side sends the zip as the raw invoke body, not a JSON number array.
+fn raw_body<'a>(request: &'a tauri::ipc::Request<'_>) -> Result<&'a [u8], String> {
+    match request.body() {
+        tauri::ipc::InvokeBody::Raw(bytes) => Ok(bytes),
+        _ => Err("expected raw bytes".into()),
+    }
+}
+
 #[tauri::command]
-pub async fn export_app_data(app: tauri::AppHandle, bytes: Vec<u8>) -> Result<(), String> {
+pub async fn export_app_data(
+    app: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<(), String> {
     use tauri_plugin_dialog::DialogExt;
+
+    let bytes = raw_body(&request)?;
 
     let filename = format!("moku-backup-{}.zip", unix_now());
 
@@ -37,7 +50,7 @@ pub async fn export_app_data(app: tauri::AppHandle, bytes: Vec<u8>) -> Result<()
         .blocking_save_file()
         .ok_or("Cancelled")?;
 
-    std::fs::write(PathBuf::from(path.to_string()), &bytes).map_err(|e| e.to_string())
+    std::fs::write(PathBuf::from(path.to_string()), bytes).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

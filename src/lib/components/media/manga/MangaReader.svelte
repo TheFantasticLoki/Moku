@@ -652,7 +652,7 @@
   });
 
   $effect(() => {
-    function onFsChange() { readerState.isFullscreen = !!document.fullscreenElement; }
+    function onFsChange() { containerRectCache = null; readerState.isFullscreen = !!document.fullscreenElement; }
     document.addEventListener("fullscreenchange", onFsChange);
     return () => document.removeEventListener("fullscreenchange", onFsChange);
   });
@@ -672,6 +672,7 @@
 
     let roTimer: ReturnType<typeof setTimeout> | null = null;
     const ro = new ResizeObserver(entries => {
+      containerRectCache = null;
       const w = entries[0].contentRect.width;
       const h = entries[0].contentRect.height;
       if (roTimer) clearTimeout(roTimer);

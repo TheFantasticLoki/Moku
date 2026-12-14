@@ -26,10 +26,25 @@ const supersede = () => ++presenceEpoch
 let lastAmbient: DiscordPresence | null = null
 let away = false
 
+// Debounce rapid identical presence updates to avoid redundant IPC calls.
+let presenceTimer: ReturnType<typeof setTimeout> | null = null
+let pendingPayload: DiscordPresence | null = null
+
 async function applyAmbient(payload: DiscordPresence): Promise<void> {
   lastAmbient = payload
   if (away) return
   await platformService.setDiscordPresence(payload)
+}
+
+async function applyAmbientDebounced(payload: DiscordPresence): Promise<void> {
+  if (presenceTimer) clearTimeout(presenceTimer)
+  pendingPayload = payload
+  presenceTimer = setTimeout(async () => {
+    presenceTimer = null
+    const p = pendingPayload
+    pendingPayload = null
+    if (p && !away) await platformService.setDiscordPresence(p)
+  }, 150)
 }
 
 function trunc(s: string, max = 128): string {
@@ -86,14 +101,14 @@ export async function setReading(manga: Manga, chapter: Chapter): Promise<void> 
   const cover = await resolveCover(manga)
   if (epoch !== presenceEpoch) return
 
-  await applyAmbient(buildReadingPresence(manga, chapter, cover))
+  await applyAmbientDebounced(buildReadingPresence(manga, chapter, cover))
 }
 
 export async function setIdle(): Promise<void> {
   if (!platformService.isSupported('discord-rpc')) return
   if (!settingsState.settings.discordRpc) return
   supersede()
-  await applyAmbient({
+  await applyAmbientDebounced({
     details:    t('notices.discord.browsing'),
     timestamps: { start: sessionStart ?? Date.now() },
     assets: { largeImage: FALLBACK_IMAGE, largeText: 'Moku' },

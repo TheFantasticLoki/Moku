@@ -16,6 +16,10 @@ export interface PersistedLibrary {
   stats:     StatsLedger
 }
 
+// Debounce timers for store saves to avoid main-thread blocking on frequent writes.
+let saveSettingsTimer: ReturnType<typeof setTimeout> | null = null
+let saveLibraryTimer:  ReturnType<typeof setTimeout> | null = null
+
 export function libraryVersion(raw: unknown): number {
   const data = (raw ?? {}) as Record<string, unknown>
   if (typeof data.storeVersion === 'number') return data.storeVersion
@@ -99,7 +103,14 @@ export async function loadSettings(): Promise<PersistedSettings> {
 }
 
 export async function saveSettings(data: PersistedSettings): Promise<void> {
-  await platformService.saveStore('settings', data)
+  // Debounce large store saves to avoid main-thread blocking on frequent writes.
+  await new Promise<void>(resolve => {
+    if (saveSettingsTimer) clearTimeout(saveSettingsTimer)
+    saveSettingsTimer = setTimeout(() => {
+      saveSettingsTimer = null
+      platformService.saveStore('settings', data).then(resolve)
+    }, 150)
+  })
 }
 
 export async function loadLibrary(): Promise<PersistedLibrary> {
@@ -123,7 +134,14 @@ export async function loadLibrary(): Promise<PersistedLibrary> {
 }
 
 export async function saveLibrary(data: PersistedLibrary): Promise<void> {
-  await platformService.saveStore('library', { ...data, storeVersion: STORE_VERSION })
+  // Debounce large store saves to avoid main-thread blocking on frequent writes.
+  await new Promise<void>(resolve => {
+    if (saveLibraryTimer) clearTimeout(saveLibraryTimer)
+    saveLibraryTimer = setTimeout(() => {
+      saveLibraryTimer = null
+      platformService.saveStore('library', { ...data, storeVersion: STORE_VERSION }).then(resolve)
+    }, 150)
+  })
 }
 
 export async function loadLegacyLibrary(): Promise<(PersistedLibrary & { source: string }) | null> {

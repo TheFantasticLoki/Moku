@@ -59,7 +59,10 @@ export async function importAppData(): Promise<boolean> {
 export async function autoBackupAppData(): Promise<void> {
   try {
     const zip = buildZip(await collectStoreFiles());
-    await invoke("auto_backup_app_data", { bytes: Array.from(zip) });
+    // Pass Uint8Array directly instead of Array.from(zip) expansion to avoid
+    // allocating a JS number array and serializing millions of JSON numbers
+    // over Tauri IPC.
+    await invoke("auto_backup_app_data", { bytes: zip });
   } catch (e) {
     console.warn("[moku] auto-backup failed:", e);
   }

@@ -102,13 +102,19 @@ export async function loadSettings(): Promise<PersistedSettings> {
   }
 }
 
+let saveSettingsWaiters: Array<() => void> = []
+
 export async function saveSettings(data: PersistedSettings): Promise<void> {
   // Debounce large store saves to avoid main-thread blocking on frequent writes.
+  // Every caller in the window waits for the one save that wins.
   await new Promise<void>(resolve => {
+    saveSettingsWaiters.push(resolve)
     if (saveSettingsTimer) clearTimeout(saveSettingsTimer)
     saveSettingsTimer = setTimeout(() => {
       saveSettingsTimer = null
-      platformService.saveStore('settings', data).then(resolve)
+      const waiters = saveSettingsWaiters
+      saveSettingsWaiters = []
+      platformService.saveStore('settings', data).then(() => { for (const w of waiters) w() })
     }, 150)
   })
 }

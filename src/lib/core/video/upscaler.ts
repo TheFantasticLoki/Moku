@@ -88,7 +88,7 @@ export class VideoUpscaler {
       alpha: false,
       antialias: false,
       premultipliedAlpha: false,
-      preserveDrawingBuffer: true,
+      preserveDrawingBuffer: false,
       powerPreference: "high-performance",
     });
     this.supported = !!gl && !!this.sctx;
@@ -282,8 +282,19 @@ export class VideoUpscaler {
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     try {
-      this.sctx!.drawImage(this.video, 0, 0, sw, sh);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.scratch);
+      // Upload video directly where CORS permits to avoid the extra 2D canvas copy.
+      if (this.video.readyState >= 2 && !this.video.seeking) {
+        try {
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.video);
+        } catch {
+          // Cross-origin/tainted video: fall back to scratch canvas copy.
+          this.sctx!.drawImage(this.video, 0, 0, sw, sh);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.scratch);
+        }
+      } else {
+        this.sctx!.drawImage(this.video, 0, 0, sw, sh);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.scratch);
+      }
     } catch (err) {
       if (++this.uploadFails >= 3) {
         this.stop();

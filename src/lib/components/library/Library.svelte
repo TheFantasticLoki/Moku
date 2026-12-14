@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack }      from 'svelte'
   import { tsunagu }      from '#lib/server-adapters/tsunagu/index.ts'
   import { libraryState, loadLibrary, loadFolders } from '#lib/state/library.svelte.ts'
   import { trackerState } from '#lib/state/trackers.svelte.ts'
@@ -65,8 +66,13 @@
 
   $effect(() => {
     libraryState.syncFromSettings(settingsState.settings)
-    loadLibrary()
-    trackerState.load()
+  })
+
+  $effect(() => {
+    untrack(() => {
+      loadLibrary()
+      trackerState.load()
+    })
   })
   $effect(() => {
     libraryState.tab

@@ -121,9 +121,9 @@
 
   const visibleChunkLastPage = $derived.by(() => {
     if (style !== "longstrip") return lastPage;
-    const chunks = pageViewRef?.getStripChunks() ?? [];
     const chId   = visibleChapterId ?? readerState.activeChapter?.id;
-    return chunks.find(c => c.chapterId === chId)?.urls.length ?? lastPage;
+    const chapter = readerState.stripChapters.find(c => c.chapterId === chId);
+    return chapter ? chapter.urls.length : lastPage;
   });
 
   const imgCls = $derived([
@@ -509,6 +509,7 @@
       const resumeTo = untrack(() => readerState.resumePage);
       visibleChapterId = ch.id;
       appending        = false;
+      readerState.stripChapters = [{ chapterId: ch.id, chapterName: ch.name, urls }];
       pageViewRef.loadStrip(ch.id, ch.name, urls, resumeTo);
     }
   });

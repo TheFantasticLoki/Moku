@@ -85,12 +85,16 @@ pub async fn import_mihon_backup(app: tauri::AppHandle) -> Result<tauri::ipc::Re
 }
 
 #[tauri::command(async)]
-pub fn auto_backup_app_data(app: tauri::AppHandle, bytes: Vec<u8>) -> Result<(), String> {
+pub fn auto_backup_app_data(
+    app: tauri::AppHandle,
+    request: tauri::ipc::Request<'_>,
+) -> Result<(), String> {
+    let bytes = raw_body(&request)?;
     let dir = backup_dir(&app);
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
 
     let dest = dir.join(format!("auto-moku-backup-{}.zip", unix_now()));
-    std::fs::write(&dest, &bytes).map_err(|e| e.to_string())?;
+    std::fs::write(&dest, bytes).map_err(|e| e.to_string())?;
 
     let mut entries: Vec<_> = std::fs::read_dir(&dir)
         .map_err(|e| e.to_string())?

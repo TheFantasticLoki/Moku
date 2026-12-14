@@ -182,7 +182,11 @@
     }
   }
 
+  // All local library entries are loaded at once by load(), so there is no
+  // additional page to fetch. loadMoreLocal() is a no-op and localHasNext
+  // stays false to avoid falsely advertising more items.
   async function loadMoreLocal() {
+    // Intentionally empty: localItems is populated in full by load().
   }
 
   function startRename(m: LibraryManga) {
@@ -491,7 +495,7 @@
 </div>
 
 {#if renaming}
-  <div class="backdrop" role="button" tabindex="-1" aria-label={t("common.close")} onclick={(e) => { if (e.target === e.currentTarget) renaming = null; }} onkeydown={(e) => e.key === 'Escape' && (renaming = null)}>
+  <div class="backdrop" role="dialog" tabindex="-1" aria-modal="true" aria-label={t("common.close")} onclick={(e) => { if (e.target === e.currentTarget) renaming = null; }} onkeydown={(e) => e.key === 'Escape' && (renaming = null)}>
     <div class="rename-modal" role="dialog" aria-label={t("extensions.library.renameSeries")}>
       <span class="rename-label">{t("extensions.library.renameSeries")}</span>
       <input
@@ -509,7 +513,7 @@
 {/if}
 
 {#if deleting}
-  <div class="backdrop" role="button" tabindex="-1" aria-label={t("common.close")} onclick={(e) => { if (e.target === e.currentTarget && !deleteBusy) deleting = null; }} onkeydown={(e) => e.key === 'Escape' && !deleteBusy && (deleting = null)}>
+  <div class="backdrop" role="dialog" tabindex="-1" aria-modal="true" aria-label={t("common.close")} onclick={(e) => { if (e.target === e.currentTarget && !deleteBusy) deleting = null; }} onkeydown={(e) => e.key === 'Escape' && !deleteBusy && (deleting = null)}>
     <div class="rename-modal" role="dialog" aria-label={t("extensions.library.deleteSeries")}>
       <span class="rename-label">{t("extensions.library.deleteConfirm", { title: deleting.title })}</span>
       <div class="rename-actions">

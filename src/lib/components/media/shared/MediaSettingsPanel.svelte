@@ -21,7 +21,7 @@
   });
 </script>
 
-<div class="msp-backdrop" role="button" tabindex="-1" aria-label={t("media.settings.close")}
+<div class="msp-backdrop" role="dialog" tabindex="-1" aria-modal="true" aria-label={t("media.settings.close")}
   onclick={onClose} onkeydown={(e) => e.key === "Enter" && onClose()}
   transition:fade={{ duration: 140 }}></div>
 

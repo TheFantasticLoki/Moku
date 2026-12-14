@@ -160,7 +160,7 @@
             mi.onClick(); onClose();
           }}
           onmouseenter={() => { if (!mi.disabled) { focused = i; subOpen = hasSub ? i : -1; } }}
-          onmouseleave={() => { focused = -1; }}
+          onmouseleave={() => { /* preserve keyboard focus; don't wipe focused on pointer leave */ }}
         >
           <span class="icon" class:icon-danger={mi.danger}>
             {#if mi.icon}<mi.icon size={13} weight="light" />{/if}

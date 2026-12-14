@@ -14,10 +14,37 @@
 
   const KIND_LABEL: Record<string, MessageKey> = { opening: "media.skip.opening", ending: "media.skip.ending", recap: "media.skip.recap" };
 
-  function onMove(e: MouseEvent) {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    hoverPct = r.width ? ((e.clientX - r.left) / r.width) * 100 : null;
+  // Rect is cached on enter; hover position is computed at most once per frame.
+  let hoverRect: DOMRect | null = null;
+  let lastClientX = 0;
+  let moveRaf = 0;
+
+  function onEnter(e: MouseEvent) {
+    hovering = true;
+    hoverRect = (e.currentTarget as HTMLElement).getBoundingClientRect();
   }
+
+  function onLeave() {
+    if (moveRaf) cancelAnimationFrame(moveRaf);
+    moveRaf = 0;
+    hoverRect = null;
+    hovering = false;
+    hoverPct = null;
+  }
+
+  function onMove(e: MouseEvent) {
+    lastClientX = e.clientX;
+    if (!hoverRect) hoverRect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    if (moveRaf) return;
+    moveRaf = requestAnimationFrame(() => {
+      moveRaf = 0;
+      const r = hoverRect;
+      if (!r) return;
+      hoverPct = r.width ? ((lastClientX - r.left) / r.width) * 100 : null;
+    });
+  }
+
+  $effect(() => () => { if (moveRaf) cancelAnimationFrame(moveRaf); });
 
   const segments = $derived.by(() => {
     const sorted = bands
@@ -53,8 +80,8 @@
 <div
   class="ms-wrap"
   role="presentation"
-  onmouseenter={() => (hovering = true)}
-  onmouseleave={() => { hovering = false; hoverPct = null; }}
+  onmouseenter={onEnter}
+  onmouseleave={onLeave}
   onmousemove={onMove}
 >
   <div class="ms-track" aria-hidden="true">

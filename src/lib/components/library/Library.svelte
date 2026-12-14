@@ -58,10 +58,21 @@
     loadLibrary()
     trackerState.load()
   })
-  $effect(() => { libraryState.tab; libraryState.exitSelect() })
-  $effect(() => { libraryState.guardTab() })
   $effect(() => {
-    if (readerState.activeManga === null) loadLibrary()
+    libraryState.tab
+    // Only exit select mode when actually in select mode, not on every tab change.
+    if (libraryState.selectMode) libraryState.exitSelect()
+  })
+  $effect(() => { libraryState.guardTab() })
+  let libraryLoaded = false
+  $effect(() => {
+    if (readerState.activeManga === null) {
+      // Guard loadLibrary so it doesn't fire on every activeManga === null
+      // transition outside the reader; rely on TTL gating inside loadLibrary.
+      if (!libraryLoaded) { loadLibrary(); libraryLoaded = true }
+    } else {
+      libraryLoaded = false
+    }
   })
 
 

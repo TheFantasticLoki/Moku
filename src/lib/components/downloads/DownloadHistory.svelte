@@ -30,6 +30,8 @@
   }
 
   const groups = $derived((() => {
+    // Index library items into a Map once per derivation to avoid linear .find() per group.
+    const libraryMap = new Map(libraryState.items.map(m => [m.id, m]));
     const map = new Map<string, Download[]>();
     for (const item of completed) {
       const mId = item.mediaId ?? "";
@@ -38,7 +40,9 @@
     }
     const out: HistoryGroup[] = [];
     for (const [mangaId, items] of map.entries()) {
-      const manga = libraryState.items.find((m) => m.id === mangaId) ?? null;
+      const manga = libraryMap.get(mangaId) ?? null;
+      // Pre-parse completedAt timestamps once per item.
+      const itemsWithMs = items.map(i => ({ item: i, ms: whenMs(i.completedAt) }));
       out.push({
         mangaId,
         mangaTitle:   manga?.title ?? t("recent.unknownSeries"),
@@ -46,7 +50,7 @@
         contentType:  manga?.contentType,
         items,
         totalBytes:   items.reduce((s, i) => s + (i.finalSizeBytes ?? 0), 0),
-        lastMs:       items.reduce((m, i) => Math.max(m, whenMs(i.completedAt)), 0),
+        lastMs:       itemsWithMs.reduce((m, { ms }) => Math.max(m, ms), 0),
       });
     }
     return out.sort((a, b) => b.lastMs - a.lastMs);

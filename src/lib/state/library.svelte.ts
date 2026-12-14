@@ -426,7 +426,7 @@ export async function loadLibrary(force = false) {
       }
       libraryState.items = items;
 
-      const byId = new Map(items.map((m, i) => [entries[i]?.id ?? m.id, m]));
+      const byId = new Map(items.map(m => [m.id, m]));
       const membership: Record<string, Manga[]> = {};
       for (const f of folders) membership[f.id] = [];
       for (const e of entries) {

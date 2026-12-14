@@ -702,6 +702,8 @@
 
 <div
   class="root"
+  let containerRectCache: { left: number; top: number; width: number; height: number } | null = null
+
   class:containerized
   class:ui-unzoom={!containerized}
   class:bar-left={barPosition === "left"}
@@ -710,14 +712,17 @@
   role="presentation"
   onmousemove={(e) => {
     if (!tapToToggleBar) {
-      const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      const w = rect.width;
-      const h = rect.height;
-      if (barPosition === "top" && (y < 60 || h - y < 60)) showUi();
-      if (barPosition === "left" && x < 60) showUi();
-      if (barPosition === "right" && w - x < 60) showUi();
+      const target = e.currentTarget as HTMLElement
+      if (!containerRectCache) {
+        const r = target.getBoundingClientRect()
+        containerRectCache = { left: r.left, top: r.top, width: r.width, height: r.height }
+      }
+      const { left, top, width: w, height: h } = containerRectCache
+      const x = e.clientX - left
+      const y = e.clientY - top
+      if (barPosition === "top" && (y < 60 || h - y < 60)) showUi()
+      if (barPosition === "left" && x < 60) showUi()
+      if (barPosition === "right" && w - x < 60) showUi()
     }
   }}
 >

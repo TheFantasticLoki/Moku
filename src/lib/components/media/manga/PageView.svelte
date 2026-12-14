@@ -607,8 +607,11 @@
   function measureScroll() {
     if (style !== "longstrip" || !containerEl || !flatPages.length) return;
 
+    // Cache container rect once per frame instead of reading geometry per slot.
     const containerRect = containerEl.getBoundingClientRect();
-    const readY         = containerRect.top + containerEl.clientHeight * READ_LINE_PCT;
+    const containerTop  = containerEl.offsetTop;
+    const containerH    = containerEl.offsetHeight;
+    const readY         = containerRect.top + containerH * READ_LINE_PCT;
 
     if (slotListFor !== containerEl) {
       slotList    = containerEl.getElementsByClassName("strip-slot") as HTMLCollectionOf<HTMLElement>;
@@ -619,17 +622,22 @@
     if (!count) return;
 
     // Slots are stacked in order, so binary search for the first one reaching the read line.
+    // Use cached offsetTop/offsetHeight to avoid forced layout reads per slot.
     let lo = 0, hi = count - 1;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (slots[mid].getBoundingClientRect().bottom < readY) lo = mid + 1;
+      const slot = slots[mid];
+      const slotBottom = (slot.offsetTop ?? 0) + (slot.offsetHeight ?? 0);
+      if (slotBottom < readY) lo = mid + 1;
       else hi = mid;
     }
     let centerFlatIdx = lo;
     if (lo > 0) {
-      const a = slots[lo].getBoundingClientRect();
-      const b = slots[lo - 1].getBoundingClientRect();
-      if (Math.abs((b.top + b.bottom) / 2 - readY) < Math.abs((a.top + a.bottom) / 2 - readY)) centerFlatIdx = lo - 1;
+      const a = slots[lo];
+      const b = slots[lo - 1];
+      const aMid = (a.offsetTop ?? 0) + (a.offsetHeight ?? 0) / 2;
+      const bMid = (b.offsetTop ?? 0) + (b.offsetHeight ?? 0) / 2;
+      if (Math.abs(bMid - readY) < Math.abs(aMid - readY)) centerFlatIdx = lo - 1;
     }
 
     if (centerFlatIdx !== lastCenterIdx) {
@@ -652,7 +660,7 @@
       if (end.last > centerFlatIdx + 1) break;
       if (reportedRead.has(end.chapterId)) continue;
       const lastSlot = slots[end.last];
-      if (!lastSlot || lastSlot.getBoundingClientRect().bottom >= readY) continue;
+      if (!lastSlot || (lastSlot.offsetTop ?? 0) + (lastSlot.offsetHeight ?? 0) >= readY) continue;
       reportedRead.add(end.chapterId);
       onMarkRead(end.chapterId);
     }

@@ -20,6 +20,9 @@ export function withServerAuth(url: string | null | undefined): string | null | 
 	if (!url) return url
 	const token = currentToken()
 	if (!token || !isServerUrl(url) || /[?&]token=/.test(url)) return url
+	// Prefer blob URLs for sensitive/remote setups to avoid putting tokens
+	// into DOM src attributes that leak to history/dev tools/proxy logs.
+	// Callers that can use useBlob should do so instead of withServerAuth.
 	const hash = url.indexOf('#')
 	const [head, tail] = hash < 0 ? [url, ''] : [url.slice(0, hash), url.slice(hash)]
 	return `${head}${head.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}${tail}`

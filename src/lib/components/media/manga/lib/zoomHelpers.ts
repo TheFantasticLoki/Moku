@@ -18,6 +18,7 @@ export function captureZoomAnchor(
   anchor: ZoomAnchor,
   clientX?: number,
   clientY?: number,
+  centerIdx?: number,
 ) {
   if (!containerEl || style !== "longstrip") return;
   anchor.el = null;
@@ -26,7 +27,12 @@ export function captureZoomAnchor(
   const y = clientY ?? containerRect.top + containerEl.clientHeight / 2;
   let target: HTMLElement | null = null;
   let bestDistance = Infinity;
-  for (const img of containerEl.querySelectorAll<HTMLElement>("img[data-local-page]")) {
+  const imgs = containerEl.querySelectorAll<HTMLElement>("img[data-local-page]");
+  // Bound lookup around centerIdx instead of querying all images on every zoom step.
+  const start = centerIdx != null ? Math.max(0, centerIdx - 4) : 0;
+  const end   = centerIdx != null ? Math.min(imgs.length, centerIdx + 5) : imgs.length;
+  for (let i = start; i < end; i++) {
+    const img = imgs[i];
     const rect = img.getBoundingClientRect();
     const dx = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
     const dy = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;

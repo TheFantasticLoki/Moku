@@ -56,6 +56,7 @@ class HistoryStore {
       this.stats = { ...DEFAULT_READING_STATS }
       this.dailyReadCounts = {}
       this.#unsent = []
+      this.#sending.clear()
     }
     this.#restoreUnsent()
     await this.#uploadLegacy().catch(e => console.warn('[moku] history upload:', e))

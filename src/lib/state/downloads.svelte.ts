@@ -43,7 +43,7 @@ class DownloadStore {
   private lastSample:   SpeedSample | null = null;
   private prevQueue:    Download[] = [];
   private autoRetryHnd: AutoRetryHandle | null = null;
-
+  private storageOverrunPromise: Promise<boolean> | null = null;
   get isRunning()        { return isRunning(this.downloaderStatusVal); }
   get erroredIds()       { return new Set(getErrored(this.queue).map(i => i.chapterId)); }
   get hasErrored()       { return this.erroredIds.size > 0; }
@@ -82,7 +82,9 @@ class DownloadStore {
   }
 
   private confirmStorageOverrun(): Promise<boolean> {
-    return new Promise(resolve => {
+    const existing = this.storageOverrunPromise;
+    if (existing !== null) return existing;
+    const p: Promise<boolean> = new Promise<boolean>((resolve: (value: boolean) => void) => {
       const target = document.createElement("div");
       document.body.appendChild(target);
       const instance = mount(StorageWarningDialog, {
@@ -92,7 +94,9 @@ class DownloadStore {
           onCancel:  () => { unmount(instance); target.remove(); resolve(false); },
         },
       });
-    });
+    }).finally(() => { this.storageOverrunPromise = null; });
+    this.storageOverrunPromise = p;
+    return p;
   }
 
   private async guardStorage(queueAfter: Download[]): Promise<boolean> {

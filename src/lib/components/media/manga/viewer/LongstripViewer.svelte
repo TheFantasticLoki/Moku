@@ -268,10 +268,16 @@
       timer = setTimeout(() => { if (containerEl) containerEl.style.cursor = "none"; }, HIDE_AFTER_MS);
     };
     show();
-    window.addEventListener("mousemove", show, { passive: true });
+    let raf = 0;
+    const onMove = (e: MouseEvent) => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; show(); });
+    };
+    window.addEventListener("mousemove", onMove, { passive: true });
     return () => {
       if (containerEl) containerEl.style.cursor = "";
-      window.removeEventListener("mousemove", show);
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("mousemove", onMove);
       if (timer) clearTimeout(timer);
     };
   });

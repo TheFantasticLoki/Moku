@@ -1,3 +1,4 @@
+import { untrack } from "svelte";
 import type { Manga }  from "#lib/types/index.ts";
 import type { Folder, LibraryEntry } from "#lib/server-adapters/types.ts";
 import { settingsState, updateSettings } from "#lib/state/settings.svelte.ts";
@@ -265,16 +266,19 @@ class LibraryState {
     libraryTabTrackerStatus?:    Record<string, LibraryTrackerStatusFilter>;
     libraryTabFilters?:          Record<string, Partial<Record<LibraryContentFilter, boolean>>>;
   }) {
-    if (s.hiddenLibraryTabs)                        this.hiddenTabs          = new Set(s.hiddenLibraryTabs);
-    if (s.libraryPinnedTabOrder)                    this.pinnedTabOrder      = s.libraryPinnedTabOrder;
+    // Read current values untracked and skip unchanged ones, so writing the
+    // same settings back does not invalidate the tab and filter chains.
+    const same = (cur: () => unknown, next: unknown) => untrack(() => JSON.stringify(cur()) === JSON.stringify(next));
+    if (s.hiddenLibraryTabs && !same(() => [...this.hiddenTabs], s.hiddenLibraryTabs)) this.hiddenTabs = new Set(s.hiddenLibraryTabs);
+    if (s.libraryPinnedTabOrder && !same(() => this.pinnedTabOrder, s.libraryPinnedTabOrder)) this.pinnedTabOrder = s.libraryPinnedTabOrder;
     if (s.defaultLibraryCategoryId !== undefined)   this.defaultFolderId    = s.defaultLibraryCategoryId ?? null;
     if (s.libraryShowAllInSaved !== undefined)       this.showAllInSaved      = s.libraryShowAllInSaved;
     if (s.libraryHideCompletedInSaved !== undefined) this.hideCompletedInSaved = s.libraryHideCompletedInSaved;
     if (s.libraryViewMode !== undefined)             this.viewMode            = s.libraryViewMode;
-    if (s.libraryTabSort)                            this.tabSort             = s.libraryTabSort;
-    if (s.libraryTabStatus)                          this.tabStatus           = s.libraryTabStatus;
-    if (s.libraryTabTrackerStatus !== undefined)     this.tabTrackerStatus    = s.libraryTabTrackerStatus;
-    if (s.libraryTabFilters)                         this.tabFilters          = s.libraryTabFilters;
+    if (s.libraryTabSort && !same(() => this.tabSort, s.libraryTabSort)) this.tabSort = s.libraryTabSort;
+    if (s.libraryTabStatus && !same(() => this.tabStatus, s.libraryTabStatus)) this.tabStatus = s.libraryTabStatus;
+    if (s.libraryTabTrackerStatus !== undefined && !same(() => this.tabTrackerStatus, s.libraryTabTrackerStatus)) this.tabTrackerStatus = s.libraryTabTrackerStatus;
+    if (s.libraryTabFilters && !same(() => this.tabFilters, s.libraryTabFilters)) this.tabFilters = s.libraryTabFilters;
   }
 
   setViewMode(mode: LibraryViewMode) {

@@ -129,7 +129,7 @@ class LibraryState {
     return !ct || ct === "all" || m.contentType === ct;
   };
 
-  get counts(): Record<string, number> {
+  counts = $derived.by((): Record<string, number> => {
     const inType = (arr: Manga[]) => arr.filter(this.matchesContentType);
     const m: Record<string, number> = {
       library:    this.showAllInSaved
@@ -141,7 +141,7 @@ class LibraryState {
       m[folder.id] = inType(this.folderMangaMap.get(folder.id) ?? []).length;
     }
     return m;
-  }
+  });
 
   filteredItems = $derived.by(() => {
     const tab = this.tab;

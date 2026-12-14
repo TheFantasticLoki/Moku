@@ -31,22 +31,20 @@
 
   const useBlob = false;
 
-  const effectiveReaderSettings = $derived.by(() => {
-    const mangaId  = readerState.activeManga?.id;
-    const override = mangaId != null ? (settingsState.settings.mangaReaderSettings ?? {})[mangaId] : undefined;
-    return override ? { ...settingsState.settings, ...override } : settingsState.settings;
-  });
-
-  const rtl            = $derived(effectiveReaderSettings.readingDirection === "rtl");
-  const fit            = $derived((effectiveReaderSettings.fitMode ?? "width") as ReaderSettings["fitMode"]);
-  const rawStyle       = $derived((effectiveReaderSettings.pageStyle ?? "auto") as typeof PAGE_STYLES[number]);
-  const zoomMin        = $derived(effectiveReaderSettings.readerZoomMinFit ? 1 : ZOOM_MIN);
+  const mangaId  = $derived(readerState.activeManga?.id);
+  const override = $derived(mangaId != null ? (settingsState.settings.mangaReaderSettings ?? {})[mangaId] : undefined);
+  // Derive specific reader fields individually instead of spreading the whole
+  // settings object, which re-triggers downstream derivations on any settings change.
+  const rtl            = $derived((override?.readingDirection ?? settingsState.settings.readingDirection) === "rtl");
+  const fit            = $derived((override?.fitMode ?? settingsState.settings.fitMode ?? "width") as ReaderSettings["fitMode"]);
+  const rawStyle       = $derived((override?.pageStyle ?? settingsState.settings.pageStyle ?? "auto") as typeof PAGE_STYLES[number]);
+  const zoomMin        = $derived((override?.readerZoomMinFit ?? settingsState.settings.readerZoomMinFit ? 1 : ZOOM_MIN));
   const wideContainer  = $derived(readerState.containerWidth > 0 && readerState.containerHeight > 0 && readerState.containerWidth / readerState.containerHeight > 1.25);
   let layoutAspectRevision = $state(0);
   const autoDoubleFits = $derived.by(() => {
     void layoutAspectRevision;
     if (!readerState.containerWidth || !readerState.containerHeight || !readerState.pageUrls.length) return false;
-    const firstPage = effectiveReaderSettings.offsetDoubleSpreads ? 1 : 0;
+    const firstPage = (override?.offsetDoubleSpreads ?? settingsState.settings.offsetDoubleSpreads ? 1 : 0);
     const urls = readerState.pageUrls.slice(firstPage, firstPage + 2);
     const spreadAspect = urls.reduce((sum, url) => sum + (getCachedAspect(url) ?? 2 / 3), 0);
     if (!spreadAspect) return false;
@@ -57,10 +55,10 @@
     rawStyle === "auto"
       ? !wideContainer ? "longstrip" : autoDoubleFits ? "double" : "single"
       : rawStyle === "strip" ? "longstrip"
-      : effectiveReaderSettings.doublePage ? "double" : "single"
+      : (override?.doublePage ?? settingsState.settings.doublePage ?? false) ? "double" : "single"
   );
-  const transition     = $derived((effectiveReaderSettings.transition ?? "none") as typeof TRANSITIONS[number]);
-  const zoom           = $derived(clampZoom(effectiveReaderSettings.readerZoom ?? 1.0, zoomMin));
+  const transition     = $derived((override?.transition ?? settingsState.settings.transition ?? "none") as typeof TRANSITIONS[number]);
+  const zoom           = $derived(clampZoom(override?.readerZoom ?? settingsState.settings.readerZoom ?? 1.0, zoomMin));
   const markOnNext     = $derived(settingsState.settings.markReadOnNext ?? true);
   const tapToToggleBar = $derived(settingsState.settings.tapToToggleBar ?? false);
   const barPosition    = $derived((settingsState.settings.barPosition ?? "top") as "top" | "left" | "right");
@@ -132,7 +130,7 @@
     fit === "height"   && "fit-height",
     fit === "screen"   && "fit-screen",
     fit === "original" && "fit-original",
-    effectiveReaderSettings.optimizeContrast && "optimize-contrast",
+    (override?.optimizeContrast ?? settingsState.settings.optimizeContrast) && "optimize-contrast",
   ].filter(Boolean).join(" "));
 
   const sliderPage = $derived.by(() => {
@@ -166,7 +164,7 @@
 
   $effect(() => {
     if (rawStyle !== "auto" || !wideContainer || !readerState.pageUrls.length) return;
-    const firstPage = effectiveReaderSettings.offsetDoubleSpreads ? 1 : 0;
+    const firstPage = (override?.offsetDoubleSpreads ?? settingsState.settings.offsetDoubleSpreads ? 1 : 0);
     const urls = readerState.pageUrls.slice(firstPage, firstPage + 2);
     let active = true;
     void Promise.all(urls.map(url => measureAspect(url, useBlob, 999, "spread"))).then(() => {
@@ -206,7 +204,7 @@
     const x = (e.clientX - rect.left) / rect.width;
     const y = (e.clientY - rect.top) / rect.height;
     const action = getTapZoneAction(
-      effectiveReaderSettings.tapZoneLayout ?? "default",
+      (override?.tapZoneLayout ?? settingsState.settings.tapZoneLayout ?? "default"),
       x,
       y,
       rtl,
@@ -360,7 +358,7 @@
   function retryChapter() {
     const ch = readerState.activeChapter, manga = readerState.activeManga;
     if (!ch || !manga) return;
-    loadChapter(manga.id, ch.id, useBlob, abortCtrl, startPosRef, markedRead, style === "double", effectiveReaderSettings.offsetDoubleSpreads ?? false, adjacent);
+    loadChapter(manga.id, ch.id, useBlob, abortCtrl, startPosRef, markedRead, style === "double", (override?.offsetDoubleSpreads ?? settingsState.settings.offsetDoubleSpreads ?? false), adjacent);
   }
 
   function handleCloseReader() {
@@ -399,7 +397,7 @@
   let previousTapZoneConfig: string | null = null;
 
   $effect(() => {
-    const config = effectiveReaderSettings.tapZoneLayout ?? "default";
+    const config = (override?.tapZoneLayout ?? settingsState.settings.tapZoneLayout ?? "default");
     if (previousTapZoneConfig !== null && previousTapZoneConfig !== config) tapZonePreview.flash();
     previousTapZoneConfig = config;
   });
@@ -409,16 +407,16 @@
   function captureCurrentReaderSettings(): ReaderSettings {
     return {
       pageStyle:           rawStyle as PageStyle,
-      doublePage:          effectiveReaderSettings.doublePage ?? false,
+      doublePage:          (override?.doublePage ?? settingsState.settings.doublePage ?? false),
       transition,
       fitMode:             fit,
-      readingDirection:    (effectiveReaderSettings.readingDirection ?? "ltr") as ReaderSettings["readingDirection"],
+      readingDirection:    (override?.readingDirection ?? settingsState.settings.readingDirection ?? "ltr") as ReaderSettings["readingDirection"],
       readerZoom:          zoom,
-      readerZoomMinFit:    effectiveReaderSettings.readerZoomMinFit ?? false,
-      tapZoneLayout:       effectiveReaderSettings.tapZoneLayout ?? "default",
-      pageGap:             effectiveReaderSettings.pageGap ?? true,
-      optimizeContrast:    effectiveReaderSettings.optimizeContrast ?? false,
-      offsetDoubleSpreads: effectiveReaderSettings.offsetDoubleSpreads ?? false,
+      readerZoomMinFit:    (override?.readerZoomMinFit ?? settingsState.settings.readerZoomMinFit ?? false),
+      tapZoneLayout:       (override?.tapZoneLayout ?? settingsState.settings.tapZoneLayout ?? "default"),
+      pageGap:             (override?.pageGap ?? settingsState.settings.pageGap ?? true),
+      optimizeContrast:    (override?.optimizeContrast ?? settingsState.settings.optimizeContrast ?? false),
+      offsetDoubleSpreads: (override?.offsetDoubleSpreads ?? settingsState.settings.offsetDoubleSpreads ?? false),
     };
   }
 
@@ -466,7 +464,7 @@
           manga.id, manga.title, manga.thumbnailUrl,
           ch.id, ch.name, readerState.pageNumber,
         );
-        loadChapter(manga.id, ch.id, useBlob, abortCtrl, startPosRef, markedRead, style === "double", effectiveReaderSettings.offsetDoubleSpreads ?? false, adjacent);
+        loadChapter(manga.id, ch.id, useBlob, abortCtrl, startPosRef, markedRead, style === "double", (override?.offsetDoubleSpreads ?? settingsState.settings.offsetDoubleSpreads ?? false), adjacent);
       });
     }
   });
@@ -539,7 +537,7 @@
   $effect(() => {
     if (style === "double" && readerState.pageUrls.length) {
       const snap = readerState.pageUrls;
-      readerState.pageGroups = buildPageGroups(snap, effectiveReaderSettings.offsetDoubleSpreads ?? false);
+      readerState.pageGroups = buildPageGroups(snap, (override?.offsetDoubleSpreads ?? settingsState.settings.offsetDoubleSpreads ?? false));
       // Nearest pages first, so the spread you're on pairs up before the rest of the chapter.
       const at = Math.max(0, untrack(() => readerState.pageNumber) - 1);
       const byDistance = snap.map((url, i) => [Math.abs(i - at), url] as const).sort((a, b) => a[0] - b[0]);
@@ -620,8 +618,8 @@
       const { id: mediaId, title: mangaTitle, thumbnailUrl: thumb } = manga;
       const pageNum = readerState.pageNumber;
       const atLast  = pageNum === total;
-      if (pageNum > 1) hasNavigated = true;
       untrack(() => {
+        if (pageNum > 1) hasNavigated = true;
         if (!hasNavigated) return;
         if (style === "longstrip" && visibleChapterId && chapterId !== visibleChapterId) return;
         if (settingsState.settings.autoBookmark ?? true) {
@@ -749,7 +747,7 @@
   {#if readerState.presetOpen}
     <ReaderPresetPanel
       {fit} {style} {rawStyle} {transition} {rtl} {zoom} {zoomPct}
-      tapZoneLayout={effectiveReaderSettings.tapZoneLayout ?? "default"}
+      tapZoneLayout={(override?.tapZoneLayout ?? settingsState.settings.tapZoneLayout ?? "default")}
       {perMangaEnabled}
       {barPosition}
       onTogglePerManga={handleTogglePerManga}
@@ -776,8 +774,8 @@
   <PageView
     bind:this={pageViewRef}
     {style} {imgCls} {effectiveWidth} {effectiveHeight} fitMode={fit} {zoom}
-    pageGap={effectiveReaderSettings.pageGap ?? true}
-    offsetDoubleSpreads={effectiveReaderSettings.offsetDoubleSpreads ?? false}
+    pageGap={(override?.pageGap ?? settingsState.settings.pageGap ?? true)}
+    offsetDoubleSpreads={(override?.offsetDoubleSpreads ?? settingsState.settings.offsetDoubleSpreads ?? false)}
     loading={readerState.loading}
     error={readerState.error}
     onRetry={retryChapter}
@@ -838,7 +836,7 @@
   />
 
   {#if style !== "longstrip"}
-    <TapZonePreview layout={effectiveReaderSettings.tapZoneLayout ?? "default"} {rtl} visible={tapZonePreview.visible} />
+    <TapZonePreview layout={(override?.tapZoneLayout ?? settingsState.settings.tapZoneLayout ?? "default")} {rtl} visible={tapZonePreview.visible} />
   {/if}
 
   {#snippet progressBarSnippet()}

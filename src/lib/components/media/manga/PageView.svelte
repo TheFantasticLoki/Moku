@@ -608,10 +608,8 @@
     if (style !== "longstrip" || !containerEl || !flatPages.length) return;
 
     // Cache container rect once per frame instead of reading geometry per slot.
-    const containerRect = containerEl.getBoundingClientRect();
-    const containerTop  = containerEl.offsetTop;
     const containerH    = containerEl.offsetHeight;
-    const readY         = containerRect.top + containerH * READ_LINE_PCT;
+    const readY         = containerEl.scrollTop + containerH * READ_LINE_PCT;
 
     if (slotListFor !== containerEl) {
       slotList    = containerEl.getElementsByClassName("strip-slot") as HTMLCollectionOf<HTMLElement>;

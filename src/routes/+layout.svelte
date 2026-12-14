@@ -244,7 +244,10 @@
 		}, 400)
 	}
 
+	let lastIdleArm = 0
+
 	function armIdleTimer() {
+		lastIdleArm = performance.now()
 		if (idleTimer !== null) clearTimeout(idleTimer)
 		const mins = settingsState.settings.idleTimeoutMin ?? 5
 		if (mins <= 0) return
@@ -253,11 +256,19 @@
 		}, mins * 60_000)
 	}
 
+	// Pointer-rate events re-arm at most once per second; the timeout is minutes long.
+	function armIdleTimerThrottled() {
+		if (performance.now() - lastIdleArm < 1000) return
+		armIdleTimer()
+	}
+
 	$effect(() => {
 		if (appState.status !== 'ready') return
 
-		const events = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'touchmove', 'wheel', 'click'] as const
+		const events = ['mousedown', 'keydown', 'touchstart', 'click'] as const
+		const moveEvents = ['mousemove', 'touchmove', 'wheel'] as const
 		for (const e of events) document.addEventListener(e, armIdleTimer, { capture: true, passive: true })
+		for (const e of moveEvents) document.addEventListener(e, armIdleTimerThrottled, { capture: true, passive: true })
 		armIdleTimer()
 
 		return () => {
@@ -266,6 +277,7 @@
 				idleTimer = null
 			}
 			for (const e of events) document.removeEventListener(e, armIdleTimer, { capture: true })
+			for (const e of moveEvents) document.removeEventListener(e, armIdleTimerThrottled, { capture: true })
 		}
 	})
 

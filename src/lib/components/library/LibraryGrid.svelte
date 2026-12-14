@@ -74,6 +74,8 @@
   })
 
   $effect(() => {
+    // Re-observe after each batch so a sentinel still on screen fires again.
+    void visibleCount
     observer?.disconnect()
     if (!sentinel) return
     observer = new IntersectionObserver((entries) => {

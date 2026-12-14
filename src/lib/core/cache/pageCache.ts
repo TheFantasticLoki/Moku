@@ -7,7 +7,19 @@ const pageCache        = new Map<string, string[]>();
 const inflight         = new Map<string, Promise<string[]>>();
 const resolvedUrlCache = new Map<string, Promise<string>>();
 const aspectCache      = new Map<string, number>();
+const aspectOrder: string[] = [];
+const ASPECT_CACHE_LIMIT = 512;
 const freshUrls        = new Map<string, string>();
+
+function setAspect(url: string, r: number): void {
+  if (aspectCache.has(url)) { aspectCache.set(url, r); return; }
+  if (aspectCache.size >= ASPECT_CACHE_LIMIT) {
+    const evict = aspectOrder.shift()
+    if (evict) aspectCache.delete(evict)
+  }
+  aspectCache.set(url, r)
+  aspectOrder.push(url)
+}
 
 // A blob the image cache evicted must not be handed out again.
 onBlobEvicted(url => resolvedUrlCache.delete(url));
@@ -134,7 +146,7 @@ export function measureAspect(url: string, useBlob: boolean, priority = 0, group
       return await new Promise<number>(res => {
         const img   = new Image();
         img.decoding = "async";
-        img.onload  = () => { const r = img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : FALLBACK_ASPECT; aspectCache.set(url, r); res(r); };
+        img.onload  = () => { const r = img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : FALLBACK_ASPECT; setAspect(url, r); res(r); };
         img.onerror = () => res(FALLBACK_ASPECT);
         img.src     = src;
       });
@@ -178,6 +190,8 @@ export function isDegenerateAspect(r: number): boolean {
 
 export function clearPageCache(chapterId?: string): void {
   if (chapterId !== undefined) {
+    const urls = pageCache.get(chapterId)
+    if (urls) for (const u of urls) clearResolvedUrl(u)
     pageCache.delete(chapterId);
     inflight.delete(chapterId);
   } else {
@@ -191,5 +205,6 @@ export function clearPageCache(chapterId?: string): void {
 export function resetForServer(): void {
   clearPageCache();
   aspectCache.clear();
+  aspectOrder.length = 0;
   clearBlobCache();
 }

@@ -151,8 +151,6 @@
     }
   }
 
-  export async function checkAndMarkCompleted(_mangaId: string) {}
-
   async function toggleMangaFolder(manga: Manga, folder: Folder) {
     const inFolder = (libraryState.folderMangaMap.get(folder.id) ?? []).some(m => m.id === manga.id)
     try {

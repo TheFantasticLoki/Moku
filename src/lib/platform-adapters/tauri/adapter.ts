@@ -178,6 +178,15 @@ export class TauriAdapter implements PlatformAdapter {
   }
 
   async fetchImage(url: string, headers: Record<string, string>): Promise<Blob> {
+    // Use direct WebKitGTK HTTP for public/same-origin assets (no auth headers)
+    // to avoid Tauri IPC overhead and full-blob buffering. Only route through
+    // tauriFetch when auth/custom headers/CORS require it.
+    const hasAuth = Object.keys(headers).length > 0;
+    if (!hasAuth) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`${res.status}`);
+      return res.blob();
+    }
     const res = await tauriFetch(url, { method: 'GET', headers })
     if (!res.ok) throw new Error(`${res.status}`)
     return res.blob()

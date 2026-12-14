@@ -92,7 +92,7 @@ class LibraryState {
     return !ct || ct === "all" || !f.contentTypes?.length || f.contentTypes.includes(ct);
   };
 
-  get allTabIds(): string[] {
+  allTabIds = $derived.by((): string[] => {
     const folderIds = this.folders.filter(this.folderMatchesType).map(f => f.id);
     const BUILTIN    = ["library", "downloaded"];
     const known      = new Set([...BUILTIN, ...folderIds]);
@@ -105,7 +105,7 @@ class LibraryState {
       if (!inOrder.has(id)) { ordered.push(id); inOrder.add(id); }
     }
     return ordered;
-  }
+  });
 
   get visibleTabIds(): string[] {
     return this.allTabIds.filter(id => !this.hiddenTabs.has(id));

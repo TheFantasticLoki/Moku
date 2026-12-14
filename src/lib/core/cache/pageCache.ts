@@ -162,7 +162,9 @@ export function measureAspect(url: string, useBlob: boolean, priority = 0, group
 
 export function preloadImage(url: string, useBlob: boolean): void {
   if (useBlob) { preloadBlobUrls([url], 0); return; }
-  resolveUrl(url, useBlob).then(src => { new Image().src = src; }).catch(() => {});
+  if (decodeQueue.includes(url)) return;
+  decodeQueue.push(url);
+  decodeNext();
 }
 
 export function clearResolvedUrl(url: string): void {
@@ -178,6 +180,23 @@ export function reloadPage(url: string): void {
 export function clearResolvedUrlCache(): void {
   for (const url of resolvedUrlCache.keys()) revokeBlobUrl(url);
   resolvedUrlCache.clear();
+}
+
+// Bounded decode queue for direct (useBlob = false) image loads, so fast
+// scrolling doesn't fire unbounded new Image().src decodes.
+const MAX_CONCURRENT_DECODE = 6;
+const decodeQueue: string[] = [];
+let   decodeActive = 0;
+
+function decodeNext(): void {
+  while (decodeActive < MAX_CONCURRENT_DECODE && decodeQueue.length) {
+    const url = decodeQueue.shift()!;
+    decodeActive++;
+    const img = new Image();
+    img.decoding = "async";
+    img.onload = img.onerror = () => { decodeActive--; decodeNext(); };
+    img.src = url;
+  }
 }
 
 export function getCachedAspect(url: string): number | undefined {

@@ -27,7 +27,6 @@ function isRemoteServer(): boolean {
 	return !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\/?$/i.test(u)
 }
 
-/** Moku runs this server itself (the desktop app's bundled one), so it can restart it. */
 export function managesBackend(): boolean {
 	return appState.platform === 'tauri' && !isRemoteServer() && settingsState.settings.serverAutoStart !== false
 }
@@ -37,8 +36,7 @@ export async function maybeStartBackend(): Promise<void> {
 	try {
 		const { invoke } = await import('@tauri-apps/api/core')
 		await invoke('start_backend')
-		// After a reload (such as recovering from a webview crash) the server is already up and won't announce
-		// its address again, and it listens wherever tsunagu.toml says, so ask for it.
+		// After a reload the server won't announce its address again.
 		const url = await invoke<string | null>('backend_url')
 		if (url) {
 			liveServerUrl = url
@@ -107,8 +105,7 @@ let platformAdapter: ReturnType<typeof detectAdapter> | null = null
 
 let liveServerUrl: string | null = null
 
-// The WebUI is normally served by Tsunagu itself, so its API lives on the page's own origin. The
-// saved default can't tell "never chosen" from "chose localhost", so on the web it counts as unset.
+// The saved default can't tell unset from localhost, so the web treats it as unset.
 function servedByTsunagu(): boolean {
 	return appState.platform === 'web' && !import.meta.env.DEV && /^https?:$/.test(location.protocol)
 }
@@ -158,7 +155,6 @@ async function onServerConnected() {
 	await historyState.connect(switched)
 }
 
-/** Forgets everything Moku cached from the last server: queries, series, the library, pages and images. */
 async function resetForServer() {
 	const [{ cache }, { seriesState }, lib, pages] = await Promise.all([
 		import('#lib/core/cache/queryCache.ts'),

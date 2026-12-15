@@ -24,6 +24,7 @@
   import type { ReaderSettings }                             from "#lib/state/mangaReader.svelte.ts";
   import ReaderControls                                      from "#lib/components/media/manga/ReaderControls.svelte";
   import PageView                                            from "#lib/components/media/manga/PageView.svelte";
+  import TapZonePreview                                      from "#lib/components/media/manga/TapZonePreview.svelte";
   import ReaderProgressBar                                   from "#lib/components/media/manga/ReaderProgressBar.svelte";
   import ReaderOverlay                                       from "#lib/components/media/manga/ReaderOverlay.svelte";
   import ReaderPresetPanel                                   from "#lib/components/media/manga/ReaderPresetPanel.svelte";
@@ -206,7 +207,6 @@
     const y = (e.clientY - rect.top) / rect.height;
     const action = getTapZoneAction(
       effectiveReaderSettings.tapZoneLayout ?? "default",
-      effectiveReaderSettings.tapZoneInvert ?? "none",
       x,
       y,
       rtl,
@@ -337,8 +337,6 @@
     );
   }
 
-  // Progress-bar slots are group indices in "double" style, but jumpToPage expects a
-  // real page number to resolve the group from — convert before jumping.
   function jumpSlot(slot: number) {
     const page = style === "double" && readerState.pageGroups[slot - 1]
       ? readerState.pageGroups[slot - 1][0]
@@ -401,7 +399,7 @@
   let previousTapZoneConfig: string | null = null;
 
   $effect(() => {
-    const config = `${effectiveReaderSettings.tapZoneLayout ?? "default"}:${effectiveReaderSettings.tapZoneInvert ?? "none"}`;
+    const config = effectiveReaderSettings.tapZoneLayout ?? "default";
     if (previousTapZoneConfig !== null && previousTapZoneConfig !== config) tapZonePreview.flash();
     previousTapZoneConfig = config;
   });
@@ -418,7 +416,6 @@
       readerZoom:          zoom,
       readerZoomMinFit:    effectiveReaderSettings.readerZoomMinFit ?? false,
       tapZoneLayout:       effectiveReaderSettings.tapZoneLayout ?? "default",
-      tapZoneInvert:       effectiveReaderSettings.tapZoneInvert ?? "none",
       pageGap:             effectiveReaderSettings.pageGap ?? true,
       optimizeContrast:    effectiveReaderSettings.optimizeContrast ?? false,
       offsetDoubleSpreads: effectiveReaderSettings.offsetDoubleSpreads ?? false,
@@ -566,13 +563,9 @@
     const current = readerState.pageUrls[readerState.pageNumber - 1];
     const pageNum = readerState.pageNumber;
     const urls    = readerState.pageUrls;
-    // Set when the next chapter's page list arrives, so a reader already on the last pages preloads into
-    // it then rather than on the next page turn.
     const nextReady = readerState.boundaryNextSrc;
     if (!current) return;
     const t = setTimeout(() => {
-      // The pages after this one; near the end the window runs on into the next chapter's first pages, so
-      // turning into it doesn't wait on the source, as the long strip already does.
       const upcoming = urls.slice(pageNum, pageNum + ahead);
       if (upcoming.length < ahead && nextReady) {
         upcoming.push(...(getNextPrefetchUrls() ?? []).slice(0, ahead - upcoming.length));
@@ -597,8 +590,6 @@
       readerState.uiVisible = true;
       if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
     } else if (!tapToToggleBar) {
-      // holdUi just released (e.g. a settings popover closed) - restart the
-      // hide countdown instead of leaving the bar stuck visible forever.
       showUi();
     }
   });
@@ -753,7 +744,6 @@
     <ReaderPresetPanel
       {fit} {style} {rawStyle} {transition} {rtl} {zoom} {zoomPct}
       tapZoneLayout={effectiveReaderSettings.tapZoneLayout ?? "default"}
-      tapZoneInvert={effectiveReaderSettings.tapZoneInvert ?? "none"}
       {perMangaEnabled}
       {barPosition}
       onTogglePerManga={handleTogglePerManga}
@@ -782,9 +772,6 @@
     {style} {imgCls} {effectiveWidth} {effectiveHeight} fitMode={fit} {zoom}
     pageGap={effectiveReaderSettings.pageGap ?? true}
     offsetDoubleSpreads={effectiveReaderSettings.offsetDoubleSpreads ?? false}
-    tapZoneLayout={effectiveReaderSettings.tapZoneLayout ?? "default"}
-    tapZoneInvert={effectiveReaderSettings.tapZoneInvert ?? "none"}
-    tapZonePreviewVisible={tapZonePreview.visible}
     loading={readerState.loading}
     error={readerState.error}
     onRetry={retryChapter}
@@ -844,6 +831,10 @@
     }}
   />
 
+  {#if style !== "longstrip"}
+    <TapZonePreview layout={effectiveReaderSettings.tapZoneLayout ?? "default"} {rtl} visible={tapZonePreview.visible} />
+  {/if}
+
   {#snippet progressBarSnippet()}
     <ReaderProgressBar
       {style}
@@ -876,8 +867,7 @@
 </div>
 
 <style>
-  /* Reader controls and settings sit on the page itself, often white paper or a white manga page; see-through
-     frost took on the page's colour and washed their text out. Nearly solid here, wherever the reader is. */
+  /* Near-solid frost: see-through frost washes out text over white pages */
   .root { position: fixed; inset: 0; background: var(--bg-void); display: flex; flex-direction: column; z-index: var(--z-reader); transform: translateZ(0); will-change: transform; --frost-bg: color-mix(in srgb, var(--bg-surface) 94%, transparent); }
   .root.containerized { position: relative; inset: auto; flex: 1; height: 100%; z-index: 0; transform: none; will-change: auto; }
 
@@ -885,6 +875,8 @@
 
   .root.bar-left  :global(.viewer) { margin-left: 64px; }
   .root.bar-right :global(.viewer) { margin-right: 64px; }
+  .root.bar-left  :global(.tap-zone-preview) { left: 64px; }
+  .root.bar-right :global(.tap-zone-preview) { right: 64px; }
 
   .root.pinch-active :global(.viewer) { touch-action: none; }
 </style>

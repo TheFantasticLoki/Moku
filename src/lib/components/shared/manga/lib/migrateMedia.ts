@@ -13,15 +13,10 @@ async function resolveExtensionId(idOrPkg: string): Promise<string> {
 	return hit.id
 }
 
-/** Whether any bookmark points at this title, so its chapters are worth fetching before it moves. */
 export function hasBookmarks(mediaId: string): boolean {
 	return seriesState.bookmarks.some((b) => b.mangaId === mediaId)
 }
 
-/**
- * Moves a title's settings to the title it migrated into. Servers with title sources keep the same
- * title, so nothing moves; older servers make a new title on migration.
- */
 export function carryOverPrefs(fromMediaId: string, toMediaId: string | null | undefined) {
 	if (!toMediaId || fromMediaId === toMediaId) return
 	const prefs = settingsState.settings.mangaPrefs ?? {}
@@ -30,7 +25,6 @@ export function carryOverPrefs(fromMediaId: string, toMediaId: string | null | u
 	}
 }
 
-/** Points bookmarks on the old title at the same-numbered chapters of the new one; ones with no match go. */
 export function carryOverBookmarks(fromMediaId: string, oldChapters: Chapter[], entry: LibraryEntry) {
 	const oldNumById = new Map(oldChapters.map((c) => [c.id, c.number ?? -1]))
 	const numToNew = new Map<number, string>()

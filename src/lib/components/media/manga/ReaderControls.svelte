@@ -3,7 +3,7 @@
     X, CaretLeft, CaretRight, CaretUp, CaretDown,
     MagnifyingGlassMinus, MagnifyingGlassPlus,
     Bookmark, Download, GearSix, Sliders,
-    ArrowsOut, ArrowsIn,
+    ArrowsOut, ArrowsIn, ArrowClockwise,
   } from "phosphor-svelte";
   import { readerState, ZOOM_STEP, ZOOM_MAX } from "#lib/state/mangaReader.svelte.ts";
   import { tsunagu }           from "#lib/server-adapters/tsunagu/index.ts";
@@ -74,8 +74,6 @@
 
   const isVertical  = $derived(barPosition === "left" || barPosition === "right");
 
-  // In RTL manga, reading progresses right-to-left, so the horizontal bar's left/right
-  // chapter buttons swap which chapter they jump to (vertical up/down bars are unaffected).
   const leftChapter  = $derived(rtl && !isVertical ? adjacent.next : adjacent.prev);
   const rightChapter = $derived(rtl && !isVertical ? adjacent.prev : adjacent.next);
   const leftTitle    = $derived(rtl && !isVertical ? t("reader.controls.nextChapter") : t("reader.controls.previousChapter"));
@@ -377,6 +375,10 @@
             ? (barPosition === "left" ? { x: -8, duration: 120, easing: cubicIn } : { x: 8, duration: 120, easing: cubicIn })
             : { y: -6, duration: 120, easing: cubicIn }}
         >
+          <button class="action-row" onclick={() => { readerState.actionsOpen = false; readerState.reloadPage?.(); }}>
+            <ArrowClockwise size={13} weight="regular" />
+            <span>{t("reader.controls.reloadPage")}</span>
+          </button>
           <button class="action-row" onclick={() => { readerState.dlOpen = !readerState.dlOpen; readerState.actionsOpen = false; }}>
             <Download size={13} weight="regular" />
             <span>{t("reader.download.title")}</span>

@@ -34,14 +34,12 @@ function advanceGroup(
 // How long the fade back in waits for the new page to load before showing it anyway.
 const TURN_LOAD_WAIT_MS = 400;
 
-/** The images of the page or spread now shown. */
 function shownPageUrls(): string[] {
   const urls  = readerState.pageUrls;
   const group = readerState.pageGroups.find(g => g.includes(readerState.pageNumber));
   return (group ?? [readerState.pageNumber]).map(p => urls[p - 1]).filter(Boolean);
 }
 
-/** Resolves once the shown page's images have loaded (they usually were preloaded), or after maxMs. */
 function shownPagesLoaded(maxMs: number): Promise<void> {
   const loads = shownPageUrls().map(url => {
     const img = new Image();
@@ -51,10 +49,6 @@ function shownPagesLoaded(maxMs: number): Promise<void> {
   return Promise.race([Promise.all(loads).then(() => {}), new Promise<void>(r => setTimeout(r, maxMs))]);
 }
 
-/**
- * Turns the page behind a fade or slide: out, change the page, then back in once the new page has loaded.
- * Fading back in straight away showed the new page still blank, so it just popped in afterwards.
- */
 export async function animateTurn(transition: string, dir: 1 | -1, fn: () => void) {
   if (transition === "none" || !transition) { fn(); return; }
   if (readerState.turning) return;

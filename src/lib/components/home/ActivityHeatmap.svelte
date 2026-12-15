@@ -6,67 +6,14 @@
     dailyReadCounts: Record<string, number>
   } = $props()
 
-  const OUTLIER_K = 3
-  /** Absolute floor for outlier detection — only truly extreme days (e.g. library imports) count. */
-  const OUTLIER_ABSOLUTE_MIN = 300
+  const cap = $derived.by(() => {
+    const days = Object.values(dailyReadCounts).filter(c => c > 0).sort((a, b) => a - b)
+    return Math.max(4, days[Math.floor(0.95 * (days.length - 1))] ?? 0)
+  })
 
-  function percentile(sorted: number[], p: number): number {
-    const n = sorted.length
-    if (n === 0) return 0
-    if (n === 1) return sorted[0]
-    const rank = p * (n - 1)
-    const lower = Math.floor(rank)
-    const upper = Math.min(lower + 1, n - 1)
-    const frac = rank - lower
-    return sorted[lower] + (sorted[upper] - sorted[lower]) * frac
-  }
-
-  function computeStats(counts: number[]) {
-    if (counts.length === 0) return null
-    const sorted = [...counts].sort((a, b) => a - b)
-    const median = percentile(sorted, 0.5)
-    const q1 = percentile(sorted, 0.25)
-    const q3 = percentile(sorted, 0.75)
-    const iqr = q3 - q1
-    const outlierThreshold = Math.max(OUTLIER_ABSOLUTE_MIN, median + OUTLIER_K * iqr)
-    return { median, q1, q3, iqr, outlierThreshold }
-  }
-
-  const nonZeroCounts = $derived(Object.values(dailyReadCounts).filter((c): c is number => c > 0))
-  const stats = $derived(computeStats(nonZeroCounts))
-
-  /** Highest count among non-outlier days; tops out the normal intensity scale. */
-  const normalMax = $derived((() => {
-    if (!stats) return 1
-    const { outlierThreshold } = stats
-    let max = 1
-    for (const c of nonZeroCounts) {
-      if (c <= outlierThreshold && c > max) max = c
-    }
-    return max
-  })())
-
-  /** Chapter-count boundaries where each intensity level kicks in, for the legend tooltip. */
-  const levelBoundaries = $derived((() => {
-    if (!stats || normalMax <= 1) return [0, 1, 2, 3, 4, 5, 6]
-    const n = normalMax
-    const b2 = Math.ceil(n ** (1 / 5))
-    const b3 = Math.ceil(n ** (2 / 5))
-    const b4 = Math.ceil(n ** (3 / 5))
-    const b5 = Math.ceil(n ** (4 / 5))
-    return [0, 1, Math.max(2, b2), Math.max(3, b3), Math.max(4, b4), Math.max(5, b5), n]
-  })())
-
-  type IntensityLevel = 0 | 1 | 2 | 3 | 4 | 5 | 6
-  interface CellIntensity { level: IntensityLevel; outlier: boolean }
-
-  function intensity(count: number): CellIntensity {
-    if (count === 0) return { level: 0, outlier: false }
-    if (!stats) return { level: 1, outlier: false }
-    if (count > stats.outlierThreshold) return { level: 6, outlier: true }
-    if (normalMax <= 1) return { level: 1, outlier: false }
-    const level = 1 + Math.floor(5 * Math.log(count) / Math.log(normalMax))
-    return { level: Math.min(6, Math.max(1, level)) as IntensityLevel, outlier: false }
+  function intensity(count: number): 0 | 1 | 2 | 3 | 4 {
+    if (count <= 0) return 0
+    return Math.min(4, 1 + Math.floor(3 * Math.log(count) / Math.log(cap))) as 1 | 2 | 3 | 4
   }
 
   let tipEl: HTMLDivElement | null = null

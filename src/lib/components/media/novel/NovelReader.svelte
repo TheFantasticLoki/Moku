@@ -42,8 +42,6 @@
     activeSeg ? (activeSeg.name ? t("novel.chapterLabelNamed", { number: activeSeg.chapterNumber, name: activeSeg.name }) : t("novel.chapterLabel", { number: activeSeg.chapterNumber })) : "",
   );
   const pctExact = $derived(st.scrollPct * 100);
-  // One line's box height (in rem) is fontScale * lineHeight; add a small buffer so
-  // ascenders/descenders on the boundary lines are never clipped by the guide edges.
   const guideHeightRem = $derived(st.fontScale * st.lineHeight * st.readingGuideLines + 0.2);
   const readout  = $derived(st.pageLabel);
 
@@ -77,8 +75,6 @@
     };
   }
 
-  // Bumped whenever the reader starts over on a chapter. A chapter fetch that finishes after that belongs to
-  // the old run and is dropped, so it can't splice a stale segment into (or scroll) the new one.
   let segGen = 0;
 
   async function loadInitial() {
@@ -125,10 +121,7 @@
     void fillScreen();
   }
 
-  // The next chapter loads as the reader scrolls near the end, but a chapter shorter than the screen gives
-  // nothing to scroll. Light novels open each volume with chapters that have no text at all (the cover,
-  // inserts and title page are only images), so the reader sat on a blank page. Keep loading until there
-  // is something to scroll, as scrolling would.
+  // Short or image-only chapters give nothing to scroll, so keep loading.
   async function fillScreen() {
     await tick();
     const el = scrollEl;
@@ -139,8 +132,7 @@
     if (end - pos < near) void appendNext();
   }
 
-  // A failed neighbour load stops further automatic tries (scrolling would retry on every event) until the
-  // reader taps Retry.
+  // No auto-retry after a failure, or every scroll event would retry.
   let appendFailed  = $state(false);
   let prependFailed = $state(false);
 
@@ -170,10 +162,6 @@
 
   let prepending = $state(false);
 
-  // With a reading guide fixed at mid-screen, the only way to actually bring the
-  // opening lines of a chapter up to the guide is to keep scrolling past its start —
-  // so scrolling up past the top of what's loaded pulls the previous chapter in,
-  // preserving scroll position so the content doesn't jump.
   async function prependPrev(force = false) {
     if (prepending || (prependFailed && !force)) return;
     prependFailed = false;
@@ -471,10 +459,7 @@
   const bar = createBarReveal();
 
   $effect(() => {
-    // MediaChrome forces uiVisible while a picker/menu is open but never
-    // re-arms the hide timer once it closes, so the bar would otherwise be
-    // stuck visible forever the moment any holdUi-triggering popover closes
-    // (e.g. opening settings to toggle auto-scroll, then closing it).
+    // MediaChrome never re-arms the hide timer once holdUi clears
     if (!mediaViewState.holdUi) bar.show();
   });
 
@@ -608,8 +593,7 @@
 </div>
 
 <style>
-  /* Reader controls and settings sit on the page itself, often white paper or a white manga page; see-through
-     frost took on the page's colour and washed their text out. Nearly solid here, wherever the reader is. */
+  /* Near-solid frost: see-through frost washes out text over white pages */
   .root { position: fixed; inset: 0; background: #000; z-index: var(--z-reader); --frost-bg: color-mix(in srgb, var(--bg-surface) 94%, transparent); }
 
   .novel { position: absolute; inset: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }

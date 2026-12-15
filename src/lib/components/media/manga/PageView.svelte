@@ -7,8 +7,7 @@
   import { settingsState }      from "#lib/state/settings.svelte.ts";
   import { tick, untrack }      from "svelte";
   import LongstripViewer        from "#lib/components/media/manga/viewer/LongstripViewer.svelte";
-  import TapZonePreview         from "#lib/components/media/manga/TapZonePreview.svelte";
-  import type { FitMode, TapZoneInvert, TapZoneLayout } from "#lib/types/settings.ts";
+  import type { FitMode } from "#lib/types/settings.ts";
   import SingleViewer           from "#lib/components/media/manga/viewer/SingleViewer.svelte";
   import DoubleViewer, { type SpreadFlip } from "#lib/components/media/manga/viewer/DoubleViewer.svelte";
   import {
@@ -16,7 +15,7 @@
     type FoldHalf,
     PEEL_MS, FLIP_MS, peelGeometry, peelCorner, easeOutCubic, spreadShade,
   } from "#lib/components/media/manga/lib/pagePeel.ts";
-  import { spreadLayout, buildPageGroups, clearResolvedUrl } from "#lib/components/media/manga/lib/pageLoader.ts";
+  import { spreadLayout, buildPageGroups, clearResolvedUrl, reloadPage } from "#lib/components/media/manga/lib/pageLoader.ts";
   import { resolveWithRetry, PAGE_RETRY_DELAYS } from "#lib/components/media/manga/lib/pageRetry.ts";
   import { getPrevPrefetchUrls, getNextPrefetchUrls } from "#lib/components/media/manga/lib/chapterLoader.ts";
   import { t }              from "#lib/i18n/index.svelte.ts";
@@ -44,9 +43,6 @@
     zoom:             number;
     pageGap:          boolean;
     offsetDoubleSpreads: boolean;
-    tapZoneLayout:    TapZoneLayout;
-    tapZoneInvert:    TapZoneInvert;
-    tapZonePreviewVisible: boolean;
     loading:          boolean;
     error:            string | null;
     pageReady:        boolean;
@@ -78,7 +74,7 @@
   }
 
   const {
-    style, imgCls, effectiveWidth, effectiveHeight, fitMode, zoom, pageGap, offsetDoubleSpreads, tapZoneLayout, tapZoneInvert, tapZonePreviewVisible, loading, error, pageReady,
+    style, imgCls, effectiveWidth, effectiveHeight, fitMode, zoom, pageGap, offsetDoubleSpreads, loading, error, pageReady,
     pageGroups, currentGroup, turning, turnDir, transition, rtl,
     tapToToggleBar, pinchZoomEnabled, useBlob, barPosition,
     onGetZoom, onSetZoom, resolveUrl, onTap, onWheel, onToggleUi, onSwipe, bindContainer,
@@ -155,8 +151,15 @@
     reloadShownPages();
   }
 
-  // The <img> itself failed (a direct URL with blobs off, or a dropped connection): reload with backoff, then
-  // fall back to tap-to-retry.
+  $effect(() => {
+    readerState.reloadPage = () => {
+      if (style === "longstrip") { stripRef?.reloadCurrent(); return; }
+      for (const url of shownUrls()) reloadPage(url);
+      retryShownPages();
+    };
+    return () => { readerState.reloadPage = null; };
+  });
+
   function onPageImgError() {
     const key = shownUrls().join("|");
     if (key !== imgErrorKey) { imgErrorKey = key; imgErrors = 0; }
@@ -827,14 +830,6 @@
         />
       {:else}
         <SingleViewer {imgCls} src={currentSrc} incomingSrc={incomingPeelSrc} peel={peelGeom} {zoom} onError={onPageImgError} />
-      {/if}
-      {#if style !== "longstrip"}
-        <TapZonePreview
-          layout={tapZoneLayout}
-          invert={tapZoneInvert}
-          {rtl}
-          visible={tapZonePreviewVisible}
-        />
       {/if}
     </div>
   {/if}

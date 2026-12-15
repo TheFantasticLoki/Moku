@@ -4,8 +4,7 @@ import type { ContentType, LibraryEntry, Chapter, MediaMetadata, MetadataCandida
 
 const SOURCE_FIELDS = `id kind extensionId extensionName packageName externalId title coverUrl active priority chapterCount available extensionRemovedAt chaptersSyncedAt addedAt`
 
-// Servers before title sources reject the sources fields; each server's answer is remembered so the
-// title query only falls back once.
+// Servers before title sources reject the sources fields.
 const sourcesSupport = new Map<string, boolean>()
 
 function isValidationError(e: unknown): boolean {
@@ -32,7 +31,6 @@ export interface MigrationItem {
 	toExternalId: string
 }
 
-/** A bulk source migration running on the server; it finishes even if the window closes or crashes. */
 export interface MigrationJob {
 	id: string
 	running: boolean
@@ -158,7 +156,6 @@ export const library = {
 		}
 	},
 
-	/** Whether the server keeps several sources per title. Known after the first title query. */
 	supportsSources(): boolean {
 		return sourcesSupport.get(baseUrl()) === true
 	},
@@ -212,7 +209,6 @@ export const library = {
 		return this.setInLibrary(mediaId, true)
 	},
 
-	/** Starts a bulk migration that runs on the server; null from servers older than 0.8.2, which lack it. */
 	async startMigration(items: MigrationItemInput[]): Promise<MigrationJob | null> {
 		try {
 			const data = await gql<{ startMigration: MigrationJob }>(
@@ -227,7 +223,6 @@ export const library = {
 		}
 	},
 
-	/** The running or last bulk migration; null when there is none or the server predates them. */
 	async migrationJob(): Promise<MigrationJob | null> {
 		try {
 			const data = await gql<{ migrationJob: MigrationJob | null }>(`query MigrationJob { migrationJob { ${MIGRATION_JOB} } }`, undefined, baseUrl())
@@ -258,10 +253,6 @@ export const library = {
 		return data.migrateMedia
 	},
 
-	/**
-	 * Adds an entry from a source to a title; an entry that is already another title merges it in. A title
-	 * matched to a different work is refused with code DIFFERENT_WORKS unless force is set.
-	 */
 	async addMediaSource(mediaId: string, extensionId: string, externalId: string, makeActive = false, force = false): Promise<LibraryEntry> {
 		const data = await gql<{ addMediaSource: LibraryEntry }>(
 			`mutation AddMediaSource($mediaId: ID!, $extensionId: ID!, $externalId: String!, $makeActive: Boolean, $force: Boolean) {
@@ -285,12 +276,10 @@ export const library = {
 		)
 	},
 
-	/** Detaches a source with its chapters and their downloads. */
 	async removeMediaSource(sourceId: string): Promise<void> {
 		await gql(`mutation RemoveMediaSource($sourceId: ID!) { removeMediaSource(sourceId: $sourceId) { id } }`, { sourceId }, baseUrl())
 	},
 
-	/** Moves a source out into a title of its own and returns that title's id. */
 	async splitMediaSource(sourceId: string): Promise<string> {
 		const data = await gql<{ splitMediaSource: { id: string } }>(
 			`mutation SplitMediaSource($sourceId: ID!) { splitMediaSource(sourceId: $sourceId) { id } }`,
@@ -300,7 +289,6 @@ export const library = {
 		return data.splitMediaSource.id
 	},
 
-	/** Folds one title into another; titles matched to different works only with force (DIFFERENT_WORKS). */
 	async mergeMedia(intoMediaId: string, fromMediaId: string, force = false): Promise<void> {
 		await gql(
 			`mutation MergeMedia($intoMediaId: ID!, $fromMediaId: ID!, $force: Boolean) { mergeMedia(intoMediaId: $intoMediaId, fromMediaId: $fromMediaId, force: $force) { id } }`,
@@ -309,7 +297,6 @@ export const library = {
 		)
 	},
 
-	/** Library titles that look like the same work as a title, certain ones (same metadata entry) first. */
 	async duplicateTitles(mediaId: string, limit = 10): Promise<DuplicateTitle[]> {
 		const data = await gql<{ duplicateTitles: { media: { id: string; title: string }; certain: boolean; score: number }[] }>(
 			`query DuplicateTitles($mediaId: ID!, $limit: Int) { duplicateTitles(mediaId: $mediaId, limit: $limit) { media { id title } certain score } }`,
@@ -319,7 +306,6 @@ export const library = {
 		return data.duplicateTitles.map(d => ({ mediaId: d.media.id, title: d.media.title, certain: d.certain, score: d.score }))
 	},
 
-	/** Records that two titles aren't the same work, so they aren't suggested again. */
 	async dismissDuplicate(mediaId: string, otherMediaId: string): Promise<void> {
 		await gql(
 			`mutation DismissDuplicate($mediaId: ID!, $otherMediaId: ID!) { dismissDuplicate(mediaId: $mediaId, otherMediaId: $otherMediaId) }`,

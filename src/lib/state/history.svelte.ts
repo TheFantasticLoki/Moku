@@ -41,7 +41,6 @@ class HistoryStore {
   active          = $state<ActiveSession | null>(null)
   stats           = $state.raw<ReadingStats>({ ...DEFAULT_READING_STATS })
   dailyReadCounts = $state.raw<Record<string, number>>({})
-  /** False on servers from before history moved there; nothing is recorded then. */
   supported       = $state(true)
 
   #unsent: ReadSession[] = []
@@ -50,7 +49,6 @@ class HistoryStore {
   #generation = 0
   #refreshedAt = 0
 
-  /** Loads what the connected server has. Called on every connect; sessions not sent yet only belong to the same server. */
   async connect(switched = false) {
     const gen = ++this.#generation
     if (switched) {
@@ -66,7 +64,6 @@ class HistoryStore {
     if (gen === this.#generation) await this.refresh()
   }
 
-  /** Sessions read on paired devices arrive through the server, so views showing history call this when opened. */
   async refresh() {
     const gen = this.#generation
     this.#refreshedAt = Date.now()
@@ -88,13 +85,10 @@ class HistoryStore {
     } else console.error('[moku] reading stats:', stats.reason)
   }
 
-  /** Like refresh, but skipped when history was just fetched. */
   refreshSoon() {
     if (Date.now() - this.#refreshedAt > 15_000) void this.refresh()
   }
 
-  // A library title with the same ID and name shows this is the server the history came from. Titles read
-  // outside the library count too; the server skips any it doesn't have.
   async #uploadLegacy() {
     const legacy = await loadLegacyLibrary()
     if (!legacy) return
@@ -175,7 +169,6 @@ class HistoryStore {
     await this.#send()
   }
 
-  /** Hides the history list on the server; reading stats keep their totals. */
   async clearHistory() {
     this.sessions = []
     await tsunagu.clearReadingHistory()
@@ -226,16 +219,11 @@ class HistoryStore {
     }
   }
 
-  /**
-   * The tab was hidden: save the open session as it stands, in case the browser discards the tab without
-   * another event. It keeps its ID, so if reading goes on the finished session simply replaces it.
-   */
   onHidden() {
     const open = this.#toSession(Date.now())
     this.#persistUnsent(open ? [open] : [])
   }
 
-  /** The page is going away: end the open session and send everything unsent with keepalive requests. */
   onPageHide() {
     if (this.active) {
       const session = this.#toSession(Date.now())
@@ -273,8 +261,6 @@ class HistoryStore {
   }
 
   // A session that couldn't be sent waits for the next one, so a short server hiccup loses nothing.
-  // A session stays in #unsent (and in storage) until the server confirms it, so closing the tab mid-send
-  // still has it to send again.
   async #send() {
     const batch = this.#unsent.filter(s => !this.#sending.has(s.id))
     for (const s of batch) {

@@ -119,7 +119,6 @@ class DownloadStore {
     this.prevQueue = next.slice();
   }
 
-  /** Returns whether the queue needs watching closely, so the caller can slow down when idle. */
   async tickStatus(): Promise<boolean> {
     this.syncAutoRetry();
     try {
@@ -141,10 +140,7 @@ class DownloadStore {
   private lastFullFetch = 0;
   private lastCounts = "";
 
-  // downloadQueue returns the whole history with every chapter, so it's only
-  // fetched every tick while the drawer shows it. Otherwise it's fetched when
-  // the counts move (something finished, failed or was added, which is what
-  // toasts and download badges need) and at most every FULL_FETCH_IDLE_MS.
+  // downloadQueue returns the whole history, so it's polled only while the drawer shows it.
   private needsFullFetch(status: DownloaderStatus): boolean {
     const counts = `${status.isRunning}:${status.queuedCount}:${status.downloadingCount}:${status.failedCount}`;
     const changed = counts !== this.lastCounts;
@@ -175,7 +171,6 @@ class DownloadStore {
     return this.enqueueMany([chapterId], mediaId);
   }
 
-  /** Queues chapters of one series in a single request, after one storage check, then polls once. */
   async enqueueMany(chapterIds: string[], mediaId: string): Promise<boolean> {
     if (!chapterIds.length) return true;
     const queued = new Set(this.queue.map(i => i.chapterId));
@@ -283,8 +278,6 @@ class DownloadStore {
     } finally { this.batchWorking = false; }
   }
 
-  // retryDownload flips a failed download back to queued in place, so nothing
-  // is removed from the queue first and a failure leaves the item as it was.
   private async retryIds(ids: string[], quiet = false) {
     const result = await runBulk(ids, id => tsunagu.retryDownload(this.mediaIdFor(id), id));
     if (result.ok.length && !quiet)

@@ -7,6 +7,7 @@ const pageCache        = new Map<string, string[]>();
 const inflight         = new Map<string, Promise<string[]>>();
 const resolvedUrlCache = new Map<string, Promise<string>>();
 const aspectCache      = new Map<string, number>();
+const freshUrls        = new Map<string, string>();
 
 // A blob the image cache evicted must not be handed out again.
 onBlobEvicted(url => resolvedUrlCache.delete(url));
@@ -30,7 +31,7 @@ async function fetchChapterPagesFromServer(_mediaId: string, chapterId: string):
 }
 
 export function resolveUrl(url: string, useBlob: boolean, priority = 0): Promise<string> {
-  if (!useBlob && !isPdfPageUrl(url)) return Promise.resolve(withServerAuth(url));
+  if (!useBlob && !isPdfPageUrl(url)) return Promise.resolve(withServerAuth(freshUrls.get(url) ?? url));
   const cached = resolvedUrlCache.get(url);
   if (cached) return cached;
   const p = getBlobUrl(url, priority).catch(err => {
@@ -72,9 +73,7 @@ export function fetchPages(
   });
 }
 
-// Measuring loads the whole image, so only a few run at once and the rest wait their turn, highest priority
-// first. Waiters belong to a group so a chapter's queued spread measuring can be dropped when the reader moves
-// on, instead of holding up the next chapter's edge pages.
+// Measuring loads the whole image, so only a few run at once.
 const MAX_MEASURING   = 3;
 const FALLBACK_ASPECT = 0.67;
 export type MeasureGroup = "spread" | "edge";
@@ -85,7 +84,6 @@ const measuring     = new Map<string, Promise<number>>();
 const measureQueue: MeasureWaiter[] = [];
 let   measuringNow  = 0;
 
-/** Resolves true once a slot is free, or false if the wait was cancelled. */
 function measureSlot(url: string, priority: number, group: MeasureGroup): Promise<boolean> {
   if (measuringNow < MAX_MEASURING) { measuringNow++; return Promise.resolve(true); }
   return new Promise(res => measureQueue.push({
@@ -103,7 +101,6 @@ function releaseMeasureSlot() {
   measureQueue.splice(best, 1)[0].start();
 }
 
-/** Drops measurements still waiting for a slot (all of them, or one group). They resolve to a fallback, uncached. */
 export function cancelMeasureQueue(group?: MeasureGroup): void {
   for (let i = measureQueue.length - 1; i >= 0; i--) {
     if (group && measureQueue[i].group !== group) continue;
@@ -113,10 +110,6 @@ export function cancelMeasureQueue(group?: MeasureGroup): void {
   }
 }
 
-/**
- * Reorders the measurements still waiting so the pages nearest `at` (an index into `urls`) go first: after
- * a jump, the spreads around the new page pair up before the ones around where the chapter was opened.
- */
 export function measureNear(urls: string[], at: number): void {
   const index = new Map(urls.map((u, i) => [u, i]));
   for (const w of measureQueue) {
@@ -164,6 +157,11 @@ export function clearResolvedUrl(url: string): void {
   resolvedUrlCache.delete(url);
 }
 
+export function reloadPage(url: string): void {
+  freshUrls.set(url, `${url}${url.includes("?") ? "&" : "?"}fresh=${Date.now()}`);
+  resolvedUrlCache.delete(url);
+}
+
 // Measured aspects stay: they are a few bytes per page and cost a full image load to measure again.
 export function clearResolvedUrlCache(): void {
   for (const url of resolvedUrlCache.keys()) revokeBlobUrl(url);
@@ -174,9 +172,6 @@ export function getCachedAspect(url: string): number | undefined {
   return aspectCache.get(url);
 }
 
-// A "page" this thin/wide relative to a normal manga page is almost always a
-// scan artifact (a sliver strip) rather than real content, and pairing it
-// into a double-page spread renders as a blank white gap.
 export function isDegenerateAspect(r: number): boolean {
   return r < 0.15 || r > 6;
 }
@@ -193,10 +188,6 @@ export function clearPageCache(chapterId?: string): void {
   }
 }
 
-/**
- * Drops everything cached from the last server when Moku connects to a different one: page lists, resolved
- * page URLs, measured aspects and every cached image blob. Page and chapter IDs aren't unique across servers.
- */
 export function resetForServer(): void {
   clearPageCache();
   aspectCache.clear();

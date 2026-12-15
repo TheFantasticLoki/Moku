@@ -3,8 +3,7 @@ import { readDir, mkdir, type DirEntry } from '@tauri-apps/plugin-fs'
 import { invoke } from '@tauri-apps/api/core'
 import { t } from '#lib/i18n/index.svelte.ts'
 
-// Copies go through Rust: the webview can't reach files nested in a dropped folder, and the command only
-// writes inside the library's local folders.
+// Via Rust: the webview can't reach files nested in a dropped folder.
 const copyFile = (from: string, to: string) => invoke<void>('copy_into_library', { from, to })
 
 const imageExts   = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.avif', '.bmp'])
@@ -13,8 +12,7 @@ const videoExts   = new Set(['.mp4', '.mkv', '.webm', '.m4v', '.avi', '.mov'])
 const textExts    = new Set(['.txt', '.html', '.htm', '.xhtml', '.md'])
 const bookExts    = new Set(['.epub', '.docx'])
 
-// Matches backend/internal/localsource/scan.go's dirKind map — "novel" maps
-// to the same on-disk folder name as "novels".
+// Must match backend/internal/localsource/scan.go's dirKind map
 type ContentKind = 'manga' | 'anime' | 'novel'
 const kindDirName: Record<ContentKind, string> = { manga: 'manga', anime: 'anime', novel: 'novels' }
 
@@ -28,10 +26,6 @@ function stripExt(name: string): string {
   return i < 0 ? name : name.slice(0, i)
 }
 
-// Guesses whether a folder full of loose files is one manga chapter, one
-// anime episode, or one novel chapter, based on the file types inside it.
-// Returns null if it doesn't look like a single content unit at all (e.g.
-// it's empty, or a mix that looks more like a series folder).
 function detectUnitKind(entries: DirEntry[]): ContentKind | null {
   const files = entries.filter(e => !e.isDirectory)
   if (files.length === 0) return null
@@ -85,15 +79,6 @@ export interface ImportResult {
   errors: { path: string; message: string }[]
 }
 
-// Copies one dropped filesystem path into {mediaDir}/local/{manga,anime,novels},
-// inferring content type, series and chapter/episode boundaries so the user
-// never has to get folder naming right by hand (matches the backend's
-// local-source scan layout — see backend/internal/localsource/scan.go).
-// A loose dropped file's parent folder only makes sense as the series title
-// when it actually looks like a series folder - i.e. it holds other files of
-// the same kind (sibling chapters). Otherwise the parent is just wherever the
-// user happened to drag from (Downloads, Desktop, ...), so the file's own
-// name is the better guess at a title.
 async function seriesTitleFor(path: string, name: string, isSibling: (ext: string) => boolean): Promise<string> {
   const parent = await dirname(path)
   const siblings = await readDir(parent).catch(() => null)
@@ -140,10 +125,6 @@ async function importOnePath(path: string, mediaDir: string, tick: () => void): 
 
   const unitKind = detectUnitKind(entries)
   if (unitKind) {
-    // The dropped folder itself is one chapter/episode. Its parent only
-    // makes sense as the series title if it holds sibling chapter folders -
-    // otherwise it's just wherever the user dragged from, so fall back to
-    // this folder's own name.
     const parent = await dirname(path)
     const siblingDirs = await readDir(parent).catch(() => null)
     const hasSiblingChapters = siblingDirs?.some(e => e.isDirectory && e.name !== name) ?? false
@@ -152,9 +133,6 @@ async function importOnePath(path: string, mediaDir: string, tick: () => void): 
     return title
   }
 
-  // Otherwise treat the dropped folder as the series itself: subfolders
-  // become chapters/episodes, .cbz/.zip files inside become archive
-  // chapters (manga only), and any cover.* is picked up on the next rescan.
   const seriesKind = await detectSeriesKind(path, entries)
   await copyDirRecursive(path, await join(mediaDir, 'local', kindDirName[seriesKind], name), tick)
   return name

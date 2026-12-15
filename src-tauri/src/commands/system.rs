@@ -1,12 +1,7 @@
 use std::path::PathBuf;
 use tauri::Manager;
 
-/// Turns a path into a local directory that is safe to hand to the file manager, or says why not.
-///
-/// The paths come from the server (a title's download folder) as well as from settings, and the
-/// file manager opens whatever it's given: a URL or `scheme:` path launches its handler, a file
-/// launches the app that claims its extension, and a UNC path makes Windows connect to that host
-/// and send it the user's credentials. Only existing local directories are opened.
+// Server-supplied paths: URLs, files or UNC paths must never reach the opener.
 fn openable_dir(path: &str) -> Result<PathBuf, String> {
     let raw = path.trim();
     if raw.is_empty() {
@@ -35,8 +30,7 @@ fn openable_dir(path: &str) -> Result<PathBuf, String> {
     }
     #[cfg(target_os = "windows")]
     {
-        // canonicalize gives verbatim paths: \\?\C:\dir, or \\?\UNC\host\share when a link or a
-        // mapped drive leads to a network share.
+        // canonicalize gives verbatim paths: \\?\C:\dir or \\?\UNC\host\share.
         let s = canon.to_string_lossy();
         if s.starts_with(r"\\?\UNC\") {
             return Err("network paths aren't opened".into());

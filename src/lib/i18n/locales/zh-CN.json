@@ -529,7 +529,6 @@
 		"loadError": "库加载失败",
 		"menu": {
 			"addToLibrary": "加入库",
-			"addToSelection": "加入选择",
 			"deleteAllDownloads": "删除全部下载",
 			"deleteFolder": "删除文件夹",
 			"deselect": "取消选择",

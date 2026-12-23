@@ -228,9 +228,7 @@
       ...(inFolderTab ? [{ label: t('library.grid.removeFromFolder'), icon: FolderMinus, disabled: bulkWorking, onClick: bulkRemoveFromFolder }] : []),
       { label: t('library.menu.removeSelected', { count: libraryState.selected.size }), icon: Trash, danger: true, disabled: bulkWorking, onClick: onBulkRemove },
       { separator: true },
-      libraryState.selected.has(m.id)
-        ? { label: t('library.menu.deselect'), icon: Square, onClick: () => libraryState.toggleSelect(m.id) }
-        : { label: t('library.menu.addToSelection'), icon: CheckSquare, onClick: () => libraryState.toggleSelect(m.id) },
+      { label: t('library.menu.deselect'), icon: Square, onClick: () => libraryState.toggleSelect(m.id) },
       { label: t('library.grid.exitSelect'), icon: X, onClick: () => libraryState.exitSelect() },
     ]
   }

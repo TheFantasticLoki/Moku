@@ -2213,7 +2213,6 @@
       "deleteAllDownloads": "Delete all downloads",
       "select": "Select",
       "deselect": "Deselect",
-      "addToSelection": "Add to selection",
       "removeSelected": "Remove {{count}} from library",
       "moreFolders": "More folders ({{count}})",
       "newFolder": "New folder",

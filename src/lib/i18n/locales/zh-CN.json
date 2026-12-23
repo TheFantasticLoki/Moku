@@ -529,6 +529,7 @@
 		"loadError": "库加载失败",
 		"menu": {
 			"addToLibrary": "加入库",
+			"addToSelection": "加入选择",
 			"deleteAllDownloads": "删除全部下载",
 			"deleteFolder": "删除文件夹",
 			"deselect": "取消选择",
@@ -1626,7 +1627,19 @@
 			"peekDelayDesc": "在标题上停留多久后打开预览",
 			"peekDelayValue": "{{seconds}} 秒",
 			"hoverActions": "悬停时显示继续阅读按钮",
-			"hoverActionsDesc": "在封面角落显示一个打开下一章的按钮。在聚焦的标题上按 R 效果相同。"
+			"hoverActionsDesc": "在封面角落显示一个打开下一章的按钮。在聚焦的标题上按 R 效果相同。",
+			"hoverFacts": "悬停详情",
+			"hoverFactsDesc": "指向或聚焦作品时封面上显示的内容",
+			"factTracker": "追踪",
+			"factSortValue": "排序值",
+			"factProgress": "进度",
+			"factBar": "进度条",
+			"peekSections": "预览内容",
+			"peekSectionsDesc": "预览面板中除标题外显示的内容",
+			"peekDates": "日期",
+			"peekTrackers": "追踪",
+			"peekGenres": "类型",
+			"peekDescription": "简介"
 		},
 		"performance": {
 			"cacheTitle": "缓存",

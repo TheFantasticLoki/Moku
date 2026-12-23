@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DEFAULT_SETTINGS } from '#lib/types/settings.ts'
   // What a library title shows besides its cover: across the bottom of a card's cover on hover or focus, or as a row's second line.
   // Progress, the tracker's status and the value the library is sorted by, with Continue reading in the corner.
   import { Play, ArrowCounterClockwise } from 'phosphor-svelte'
@@ -26,10 +27,12 @@
 
   let { manga, sortMode, layout = 'card', showContinue, showFacts = true, onTrack }: Props = $props()
 
+  const parts     = $derived({ ...DEFAULT_SETTINGS.mediaHoverFacts, ...settingsState.settings.mediaHoverFacts })
   const progress  = $derived(progressOf(manga))
-  const tracker   = $derived(showFacts ? trackerFacts(manga)[0] ?? null : null)
-  const sortLine  = $derived(showFacts ? sortFactText(sortFact(manga, sortMode)) : null)
-  const progLine  = $derived(showFacts && progress ? progressText(progress) : null)
+  const tracker   = $derived(showFacts && parts.tracker ? trackerFacts(manga)[0] ?? null : null)
+  const sortLine  = $derived(showFacts && parts.sortValue ? sortFactText(sortFact(manga, sortMode)) : null)
+  const progLine  = $derived(showFacts && parts.progress && progress ? progressText(progress) : null)
+  const showBar   = $derived(showFacts && parts.bar && !!progress)
   const label     = $derived(resumeLabel(manga))
   const rereading = $derived(resumeKind(progress) === 'reread')
   const shortcut  = $derived(keybindLabel({ ...DEFAULT_KEYBINDS, ...settingsState.settings.keybinds }.libraryContinue))
@@ -54,9 +57,9 @@
 {/snippet}
 
 {#if layout === 'card'}
-  {#if tracker || sortLine || progLine || showContinue}
+  {#if tracker || sortLine || progLine || showBar || showContinue}
     <div class="hf hf-card" class:hf-actions={showContinue}>
-      {#if tracker || sortLine || progLine}
+      {#if tracker || sortLine || progLine || showBar}
         <div class="hf-facts">
           {#if tracker}
             <button type="button" class="hf-track" tabindex="-1" title={tracker.text} onclick={track}>
@@ -66,7 +69,7 @@
           {/if}
           {#if sortLine}<span class="hf-line">{sortLine}</span>{/if}
           {#if progLine}<span class="hf-line">{progLine}</span>{/if}
-          {#if progress}
+          {#if showBar && progress}
             <span class="hf-bar"><span style="width: {(progress.read / progress.total) * 100}%"></span></span>
           {/if}
         </div>

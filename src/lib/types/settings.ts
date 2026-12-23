@@ -141,6 +141,9 @@ export interface ReaderPreset {
 	settings: ReaderSettings
 }
 
+export type MediaHoverFact = 'tracker' | 'sortValue' | 'progress' | 'bar'
+export type MediaPeekSection = 'progress' | 'dates' | 'trackers' | 'genres' | 'description'
+
 export interface Settings {
 	pageStyle: PageStyle
 	doublePage: boolean
@@ -210,6 +213,9 @@ export interface Settings {
 	// glass: dark and see-through. themed: the app's surfaces and accent colours.
 	mediaPeekStyle: 'glass' | 'themed'
 	mediaBadgeStyle: 'glass' | 'themed'
+	// Which details the hover strip and the preview panel show.
+	mediaHoverFacts: Record<MediaHoverFact, boolean>
+	mediaPeekSections: Record<MediaPeekSection, boolean>
 	// The Continue reading button in the hover strip.
 	mediaHoverActions: boolean
 	pinnedSourceIds: string[]
@@ -322,6 +328,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	mediaPeekDelay: 1500,
 	mediaPeekStyle: 'themed',
 	mediaBadgeStyle: 'glass',
+	mediaHoverFacts: { tracker: true, sortValue: true, progress: true, bar: true },
+	mediaPeekSections: { progress: true, dates: true, trackers: true, genres: true, description: true },
 	mediaHoverActions: true,
 	pinnedSourceIds: [],
 	readerPresets: [],

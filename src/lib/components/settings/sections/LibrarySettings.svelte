@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DEFAULT_SETTINGS } from '#lib/types/settings.ts'
   import { settingsState, updateSettings } from '#lib/state/settings.svelte.ts'
   import { historyState } from '#lib/state/history.svelte.ts'
   import { homeState } from '#lib/state/home.svelte.ts'
@@ -6,6 +7,8 @@
   import { t, type MessageKey } from '#lib/i18n/index.svelte.ts'
   import SettingSelect, { translatedOptions } from '#lib/components/settings/SettingSelect.svelte'
   import SettingToggle from '#lib/components/settings/SettingToggle.svelte'
+  import SettingChips from '#lib/components/settings/SettingChips.svelte'
+  import type { MediaHoverFact, MediaPeekSection } from '#lib/types/settings.ts'
 
   const CARD_SIZE_OPTIONS: [LibraryCardSize, MessageKey][] = [
     ['small', 'settings.library.cardSmall'], ['medium', 'settings.library.cardMedium'],
@@ -15,6 +18,9 @@
 
   const PEEK_STYLES: [Settings['mediaPeekStyle'], MessageKey][] = [['themed', 'settings.library.peekThemed'], ['glass', 'settings.library.peekGlass']]
   // Badges offer the same two looks as the preview panel.
+  const HOVER_FACTS: [MediaHoverFact, MessageKey][] = [['tracker', 'settings.library.factTracker'], ['sortValue', 'settings.library.factSortValue'], ['progress', 'settings.library.factProgress'], ['bar', 'settings.library.factBar']]
+  const PEEK_SECTIONS: [MediaPeekSection, MessageKey][] = [['progress', 'settings.library.factProgress'], ['dates', 'settings.library.peekDates'], ['trackers', 'settings.library.peekTrackers'], ['genres', 'settings.library.peekGenres'], ['description', 'settings.library.peekDescription']]
+  const chips = <K extends string>(o: [K, MessageKey][]) => o.map(([key, k]) => ({ key, label: t(k) }))
   const BADGE_STYLES: [Settings['mediaBadgeStyle'], MessageKey][] = [['glass', 'settings.library.peekGlass'], ['themed', 'settings.library.peekThemed']]
   const PEEK_DELAYS = $derived([500, 1000, 1500, 2000, 3000, 5000].map(ms => ({ value: ms, label: t('settings.library.peekDelayValue', { seconds: ms / 1000 }) })))
 
@@ -40,12 +46,14 @@
         <SettingSelect value={settingsState.settings.mediaBadgeStyle ?? 'glass'} options={translatedOptions(BADGE_STYLES)} onchange={(v) => updateSettings({ mediaBadgeStyle: v })} />
       </div>
       <SettingToggle label={t('settings.library.hoverActions')} desc={t('settings.library.hoverActionsDesc')} checked={settingsState.settings.mediaHoverActions ?? true} onchange={(v) => updateSettings({ mediaHoverActions: v })} />
+      <SettingChips label={t('settings.library.hoverFacts')} desc={t('settings.library.hoverFactsDesc')} options={chips(HOVER_FACTS)} value={{ ...DEFAULT_SETTINGS.mediaHoverFacts, ...settingsState.settings.mediaHoverFacts }} onchange={(v) => updateSettings({ mediaHoverFacts: v })} />
       <SettingToggle label={t('settings.library.peekOnHover')} desc={t('settings.library.peekOnHoverDesc')} checked={settingsState.settings.mediaPeekOnHover ?? true} onchange={(v) => updateSettings({ mediaPeekOnHover: v })} />
       {#if settingsState.settings.mediaPeekOnHover ?? true}
         <div class="s-row">
           <div class="s-row-info"><span class="s-label">{t('settings.library.peekDelay')}</span><span class="s-desc">{t('settings.library.peekDelayDesc')}</span></div>
           <SettingSelect value={settingsState.settings.mediaPeekDelay ?? 1500} options={PEEK_DELAYS} onchange={(v) => updateSettings({ mediaPeekDelay: v })} />
         </div>
+        <SettingChips label={t('settings.library.peekSections')} desc={t('settings.library.peekSectionsDesc')} options={chips(PEEK_SECTIONS)} value={{ ...DEFAULT_SETTINGS.mediaPeekSections, ...settingsState.settings.mediaPeekSections }} onchange={(v) => updateSettings({ mediaPeekSections: v })} />
       {/if}
       <div class="s-row">
         <div class="s-row-info"><span class="s-label">{t('settings.library.peekStyle')}</span><span class="s-desc">{t('settings.library.peekStyleDesc')}</span></div>

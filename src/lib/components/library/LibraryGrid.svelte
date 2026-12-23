@@ -54,6 +54,8 @@
 
   let movePanelOpen = $state(false)
   let trackManga = $state<Manga | null>(null)
+  // The title menu's Manage tracking opens the same panel.
+  export function openTracking(m: Manga) { trackManga = m }
 
   const trackIcon = (key: string) => trackerState.list.find(tr => tr.key === key)?.iconUrl ?? null
 

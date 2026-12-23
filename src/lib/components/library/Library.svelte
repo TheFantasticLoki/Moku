@@ -21,13 +21,16 @@
   import {
     Books, Folder as FolderIcon, FolderSimple, FolderSimplePlus,
     Trash, CheckSquare, ArrowSquareOut, ArrowsClockwise,
-    PencilSimple, Star, Eye, EyeSlash, FolderMinus, Square, X,
+    PencilSimple, Star, Eye, EyeSlash, FolderMinus, Square, X, Play, ArrowCounterClockwise, Link,
   } from 'phosphor-svelte'
   import { openMangaFolder } from '#lib/core/filesystem.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
   import { askConfirm } from '#lib/state/ask.svelte.ts'
   import { toggleInLibrary, askFolderName } from '#lib/components/shared/manga/lib/libraryAsk.ts'
   import { reportBulkFailures } from '#lib/core/runBulk.ts'
+  import { continueReading } from '#lib/state/continueReading.ts'
+  import { resumeLabel } from '#lib/components/shared/manga/mediaText.ts'
+  import { progressOf, resumeKind } from '#lib/core/mediaFacts.ts'
 
   const CTX_FOLDER_CAP = 4
   const SEARCH_DEBOUNCE_MS = 150
@@ -181,6 +184,8 @@
     } finally { libraryState.refreshingFolderId = null }
   }
 
+  let grid = $state<ReturnType<typeof LibraryGrid>>()
+
   function buildCtxItems(m: Manga): MenuEntry[] {
     const sorted   = [...libraryState.visibleFolders].sort(
       (a, b) => (libraryState.folderFrecency[b.id] ?? 0) - (libraryState.folderFrecency[a.id] ?? 0)
@@ -194,6 +199,9 @@
     }
 
     return [
+      { label: resumeLabel(m), icon: resumeKind(progressOf(m)) === 'reread' ? ArrowCounterClockwise : Play, onClick: () => void continueReading(m) },
+      { label: t('library.grid.manageTracking'), icon: Link, onClick: () => grid?.openTracking(m) },
+      { separator: true },
       { label: m.inLibrary ? t('library.menu.removeFromLibrary') : t('library.menu.addToLibrary'), icon: Books,
         onClick: () => toggleInLibrary(m) },
       { label: libraryState.refreshingMangaId === m.id ? t('library.menu.refreshing') : t('library.menu.refreshManga'), icon: ArrowsClockwise,
@@ -220,7 +228,9 @@
       ...(inFolderTab ? [{ label: t('library.grid.removeFromFolder'), icon: FolderMinus, disabled: bulkWorking, onClick: bulkRemoveFromFolder }] : []),
       { label: t('library.menu.removeSelected', { count: libraryState.selected.size }), icon: Trash, danger: true, disabled: bulkWorking, onClick: onBulkRemove },
       { separator: true },
-      { label: t('library.menu.deselect'), icon: Square, onClick: () => libraryState.toggleSelect(m.id) },
+      libraryState.selected.has(m.id)
+        ? { label: t('library.menu.deselect'), icon: Square, onClick: () => libraryState.toggleSelect(m.id) }
+        : { label: t('library.menu.addToSelection'), icon: CheckSquare, onClick: () => libraryState.toggleSelect(m.id) },
       { label: t('library.grid.exitSelect'), icon: X, onClick: () => libraryState.exitSelect() },
     ]
   }
@@ -393,6 +403,7 @@
     />
 
     <LibraryGrid
+      bind:this={grid}
       items={libraryState.filteredItems}
       loading={libraryState.loading}
       selectMode={libraryState.selectMode}

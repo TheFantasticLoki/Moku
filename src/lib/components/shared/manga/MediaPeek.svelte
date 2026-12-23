@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DEFAULT_SETTINGS } from "#lib/types/settings.ts";
   // One panel for the whole app, placed beside whichever media item peekState points at, so a grid of thousands still has one.
   import { untrack } from "svelte";
   import { page } from "$app/state";
@@ -19,6 +20,7 @@
   const style = $derived(settingsState.settings.mediaPeekStyle ?? "themed");
 
   const m = $derived(peekState.manga);
+  const show = $derived({ ...DEFAULT_SETTINGS.mediaPeekSections, ...settingsState.settings.mediaPeekSections });
   const progress = $derived(m ? progressOf(m) : null);
   const status   = $derived(m && m.status && m.status !== "UNKNOWN" ? seriesStatusLabel(m.status) : null);
   const source   = $derived(m ? m.sourceName ?? m.source?.displayName ?? null : null);
@@ -72,16 +74,16 @@
       <p class="peek-meta">{[status, source].filter(Boolean).join(" · ")}</p>
     {/if}
 
-    {#if progress}
+    {#if show.progress && progress}
       <div class="peek-progress">
         <span>{progressText(progress)}</span>
         <span class="peek-bar"><span style="width: {(progress.read / progress.total) * 100}%"></span></span>
       </div>
     {/if}
 
-    {#if dates.length}<p class="peek-meta">{dates.join(" · ")}</p>{/if}
+    {#if show.dates && dates.length}<p class="peek-meta">{dates.join(" · ")}</p>{/if}
 
-    {#if trackers.length}
+    {#if show.trackers && trackers.length}
       <div class="peek-trackers">
         {#each trackers as tr (tr.key)}
           <span class="peek-tracker"><TrackerLogo trackerKey={tr.key} iconUrl={tr.iconUrl} size={13} />{tr.text}</span>
@@ -89,13 +91,13 @@
       </div>
     {/if}
 
-    {#if genres.length}
+    {#if show.genres && genres.length}
       <div class="peek-genres">{#each genres as g}<span class="peek-genre">{g}</span>{/each}</div>
     {/if}
 
-    {#if description}
+    {#if show.description && description}
       <p class="peek-desc">{description}</p>
-    {:else if !genres.length && !progress}
+    {:else if show.description && !genres.length && !progress}
       <p class="peek-empty">{t("mediaItem.noDetails")}</p>
     {/if}
   </div>

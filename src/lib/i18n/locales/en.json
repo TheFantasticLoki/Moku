@@ -290,7 +290,19 @@
       "peekDelayDesc": "How long to rest on a title before its preview opens",
       "peekDelayValue": "{{seconds}}s",
       "hoverActions": "Continue reading button on hover",
-      "hoverActionsDesc": "Show a button in the corner of the cover that opens the next chapter. R on a focused title does the same."
+      "hoverActionsDesc": "Show a button in the corner of the cover that opens the next chapter. R on a focused title does the same.",
+      "hoverFacts": "Hover details",
+      "hoverFactsDesc": "What a title's cover shows when you point at it or focus it",
+      "factTracker": "Tracker",
+      "factSortValue": "Sort value",
+      "factProgress": "Progress",
+      "factBar": "Progress bar",
+      "peekSections": "Preview contents",
+      "peekSectionsDesc": "What the preview panel shows besides the title",
+      "peekDates": "Dates",
+      "peekTrackers": "Trackers",
+      "peekGenres": "Genres",
+      "peekDescription": "Description"
     },
     "performance": {
       "renderingTitle": "Rendering",
@@ -2201,6 +2213,7 @@
       "deleteAllDownloads": "Delete all downloads",
       "select": "Select",
       "deselect": "Deselect",
+      "addToSelection": "Add to selection",
       "removeSelected": "Remove {{count}} from library",
       "moreFolders": "More folders ({{count}})",
       "newFolder": "New folder",

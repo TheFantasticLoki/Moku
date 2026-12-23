@@ -6,10 +6,12 @@
   import { t, type MessageKey } from '#lib/i18n/index.svelte.ts'
   import SettingSelect, { translatedOptions } from '#lib/components/settings/SettingSelect.svelte'
   import SettingToggle from '#lib/components/settings/SettingToggle.svelte'
+  import { CARD_WIDTH_MAX, CARD_WIDTH_MIN, cardWidth, clampCardWidth } from '#lib/core/ui/cardSize.ts'
 
   const CARD_SIZE_OPTIONS: [LibraryCardSize, MessageKey][] = [
     ['small', 'settings.library.cardSmall'], ['medium', 'settings.library.cardMedium'],
     ['large', 'settings.library.cardLarge'], ['huge', 'settings.library.cardHuge'],
+    ['custom', 'settings.library.cardCustom'],
   ]
   const cardSize = $derived(settingsState.settings.libraryCardSize ?? 'medium')
 
@@ -27,8 +29,19 @@
     <div class="s-section-body">
       <div class="s-row">
         <div class="s-row-info"><span class="s-label">{t('settings.library.cardSize')}</span><span class="s-desc">{t('settings.library.cardSizeDesc')}</span></div>
-        <SettingSelect value={cardSize} options={translatedOptions(CARD_SIZE_OPTIONS)} onchange={(v) => updateSettings({ libraryCardSize: v })} />
+        <SettingSelect value={cardSize} options={translatedOptions(CARD_SIZE_OPTIONS)} onchange={(v) => updateSettings(v === 'custom' && cardSize !== 'custom' ? { libraryCardSize: v, libraryCardWidth: cardWidth(cardSize) } : { libraryCardSize: v })} />
       </div>
+      {#if cardSize === 'custom'}
+        {@const w = clampCardWidth(settingsState.settings.libraryCardWidth)}
+        <div class="s-slider-row">
+          <input type="range" min={CARD_WIDTH_MIN} max={CARD_WIDTH_MAX} step={5} value={w} aria-label={t('settings.library.cardWidth')}
+            oninput={(e) => updateSettings({ libraryCardWidth: Number(e.currentTarget.value) })} class="s-slider" />
+          <input type="number" min={CARD_WIDTH_MIN} max={CARD_WIDTH_MAX} step={1} class="s-slider-val" value={w} aria-label={t('settings.library.cardWidth')}
+            oninput={(e) => { const n = parseInt(e.currentTarget.value, 10); if (n >= CARD_WIDTH_MIN && n <= CARD_WIDTH_MAX) updateSettings({ libraryCardWidth: n }) }}
+            onblur={(e) => { const n = clampCardWidth(parseInt(e.currentTarget.value, 10)); updateSettings({ libraryCardWidth: n }); e.currentTarget.value = String(n) }} />
+          <span class="s-slider-unit">{t('settings.library.cardWidthUnit')}</span>
+        </div>
+      {/if}
       <SettingToggle label={t('settings.library.statsAlways')} desc={t('settings.library.statsAlwaysDesc')} checked={settingsState.settings.libraryStatsAlways ?? false} onchange={(v) => updateSettings({ libraryStatsAlways: v })} />
       <SettingToggle label={t('settings.library.cropCovers')} desc={t('settings.library.cropCoversDesc')} checked={settingsState.settings.libraryCropCovers} onchange={(v) => updateSettings({ libraryCropCovers: v })} />
       <SettingToggle label={t('settings.library.showAllSaved')} desc={t('settings.library.showAllSavedDesc')} checked={settingsState.settings.libraryShowAllInSaved ?? true} aria={t('settings.library.showAllSavedAria')} onchange={(v) => updateSettings({ libraryShowAllInSaved: v })} />

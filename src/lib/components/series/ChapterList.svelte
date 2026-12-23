@@ -11,7 +11,8 @@
   import { unitFraction } from '#lib/core/mediaUnits.ts'
   import { chapterRows, groupVersions, type ChapterGroup, type ChapterRow } from '#lib/core/chapterVersions.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
-  import { shortDate } from '#lib/core/util.ts'
+  import { settingsState } from '#lib/state/settings.svelte.ts'
+  import { chapterDate, chapterName, progressLabel, unitProgress } from '#lib/components/series/chapterText.ts'
 
   interface Props {
     sortedChapters:  Chapter[]
@@ -49,6 +50,10 @@
   let grid: { scrollToIndex(i: number): void; scrollTo(top: number): void; focusIndex(i: number): Promise<void> } | undefined = $state()
 
   const hasSelection = $derived(selectedIds.size > 0)
+  // Fork: what rows say besides the chapter's name, each a setting.
+  const showProgressText = $derived(settingsState.settings.chapterProgressText ?? true)
+  const dateStyle        = $derived(settingsState.settings.chapterDateStyle ?? 'auto')
+  const tintScanlators   = $derived(settingsState.settings.chapterScanlatorTint ?? true)
   const isGrid = $derived(viewMode === 'grid')
 
   // Copies of one chapter from several scanlators are one entry; in the list its other copies open beneath it.
@@ -142,6 +147,7 @@
   {@const ch = r.ch}
   {@const progress = unitFraction(ch, contentType)}
   {@const scans = versionScans(r.group)}
+  {@const label = r.group.read ? '' : progressLabel(unitProgress(ch, contentType))}
   <button
     {tabindex}
     class="grid-cell"
@@ -151,13 +157,14 @@
     onclick={(e) => activate(ch, e)}
     onkeydown={(e) => onItemKey(e, r)}
     oncontextmenu={(e) => openCtx(e, r)}
-    title={[ch.name, scans.map(s => s.name).filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
+    title={[chapterName(ch, contentType), scans.map(s => s.name).filter(Boolean).join(', '), label, ch.bookmarked ? t('series.chapterList.bookmarked') : ''].filter(Boolean).join(' · ')}
   >
     {#if selectedIds.has(ch.id)}<span class="grid-cell-check">✓</span>{/if}
     <span class="grid-cell-num">{ch.chapterNumber < 0 ? '–' : ch.chapterNumber % 1 === 0 ? ch.chapterNumber.toFixed(0) : ch.chapterNumber.toFixed(1)}</span>
     {#if scans.some(s => s.hue != null)}
       <span class="grid-cell-scans">{#each scans as s (s.name)}<span class="grid-cell-scan scan-color" style:--scan-hue={s.hue}></span>{/each}</span>
     {/if}
+    {#if ch.bookmarked && !enqueueing.has(ch.id)}<span class="grid-cell-mark"><BookmarkSimple size={9} weight="fill" /></span>{/if}
     {#if ch.downloaded}<span class="grid-cell-dl" title={t('series.chapterList.downloaded')}></span>{/if}
     {#if r.group.read}<span class="grid-cell-dot"></span>{/if}
     {#if enqueueing.has(ch.id)}<span class="grid-cell-spinner"><CircleNotch size={10} weight="light" class="anim-spin" /></span>{/if}
@@ -172,6 +179,9 @@
   {@const copies = r.depth === 0 ? r.group.versions.length : 0}
   {@const open = expanded.has(r.group.key)}
   {@const read = r.depth === 0 ? r.group.read : ch.read}
+  <!-- An entry read in another scanlator's copy says nothing about how far into this copy it got. -->
+  {@const label = showProgressText && !read ? progressLabel(unitProgress(ch, contentType)) : ''}
+  {@const hue = tintScanlators && ch.scanlator ? scanHues.get(ch.scanlator) : undefined}
   <div
     role="button"
     {tabindex}
@@ -188,10 +198,11 @@
       {#if isSelected}<CheckSquare size={15} weight="fill" />{:else}<Square size={15} weight="light" />{/if}
     </button>
     <div class="ch-left">
-      <span class="ch-name">{ch.name}</span>
+      <span class="ch-name">{chapterName(ch, contentType)}</span>
       <div class="ch-meta">
-        {#if ch.uploadDate}<span class="ch-meta-item">{shortDate(ch.uploadDate)}</span>{/if}
-        {#if ch.scanlator}<span class="ch-meta-item ch-scan">{ch.scanlator}</span>{/if}
+        {#if ch.uploadDate}<span class="ch-meta-item">{chapterDate(ch.uploadDate, dateStyle)}</span>{/if}
+        {#if ch.scanlator}<span class="ch-meta-item ch-scan" class:ch-scan-tinted={hue != null} style:--scan-hue={hue}>{ch.scanlator}</span>{/if}
+        {#if label}<span class="ch-meta-item ch-progress">{label}</span>{/if}
       </div>
     </div>
     <div class="ch-right">
@@ -292,6 +303,12 @@
   .bar { position: absolute; left: 0; bottom: 0; height: 2px; width: calc(var(--p) * 100%); background: var(--accent-fg); opacity: 0.7; pointer-events: none; }
   .ch-scan { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text-muted); }
   .scan-name { overflow: hidden; text-overflow: ellipsis; }
+  /* Fork: how far into the chapter, and each scanlator's name in its own hue, as the grid's tiles mark them. */
+  .ch-progress { color: var(--accent-fg); }
+  @supports (color: oklch(from red l c h)) {
+    .ch-scan-tinted { color: oklch(from var(--accent-fg) 0.78 max(c, 0.07) calc(h + var(--scan-hue, 0))); }
+  }
+  .grid-cell-mark { position: absolute; top: 1px; right: 2px; display: flex; color: var(--accent-fg); }
   .scan-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
   .scan-color { background: var(--accent-fg); }
   @supports (color: oklch(from red l c h)) {

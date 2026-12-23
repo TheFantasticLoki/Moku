@@ -164,6 +164,10 @@ export interface Settings {
 	nsfwBlockedSourceIds: string[]
 	discordRpc: boolean
 	chapterSortDir: ChapterSortDir
+	// Fork: chapter row details.
+	chapterProgressText: boolean
+	chapterDateStyle: 'auto' | 'full' | 'relative'
+	chapterScanlatorTint: boolean
 	chapterSortMode: ChapterSortMode
 	chapterPageSize: number
 	uiZoom: number
@@ -273,6 +277,9 @@ export const DEFAULT_SETTINGS: Settings = {
 	nsfwBlockedSourceIds: [],
 	discordRpc: false,
 	chapterSortDir: 'desc',
+	chapterProgressText: true,
+	chapterDateStyle: 'auto',
+	chapterScanlatorTint: true,
 	chapterSortMode: 'source',
 	chapterPageSize: 25,
 	uiZoom: 1.0,

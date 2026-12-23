@@ -14,6 +14,7 @@
   const cardSize = $derived(settingsState.settings.libraryCardSize ?? 'medium')
 
   const SORT_DIR_OPTIONS: [Settings['chapterSortDir'], MessageKey][] = [['desc','settings.library.sortNewest'],['asc','settings.library.sortOldest']]
+  const CHAPTER_DATE_OPTIONS: [Settings['chapterDateStyle'], MessageKey][] = [['auto','settings.library.dateAuto'],['full','settings.library.dateFull'],['relative','settings.library.dateRelative']]
 
   function clearHistory() {
     historyState.clearHistory()
@@ -45,6 +46,12 @@
         <div class="s-row-info"><span class="s-label">{t('settings.library.sortDir')}</span><span class="s-desc">{t('settings.library.sortDirDesc')}</span></div>
         <SettingSelect value={settingsState.settings.chapterSortDir} options={translatedOptions(SORT_DIR_OPTIONS)} onchange={(v) => updateSettings({ chapterSortDir: v })} />
       </div>
+      <SettingToggle label={t('settings.library.chapterProgressText')} desc={t('settings.library.chapterProgressTextDesc')} checked={settingsState.settings.chapterProgressText ?? true} onchange={(v) => updateSettings({ chapterProgressText: v })} />
+      <div class="s-row">
+        <div class="s-row-info"><span class="s-label">{t('settings.library.chapterDates')}</span><span class="s-desc">{t('settings.library.chapterDatesDesc')}</span></div>
+        <SettingSelect value={settingsState.settings.chapterDateStyle ?? 'auto'} options={translatedOptions(CHAPTER_DATE_OPTIONS)} onchange={(v) => updateSettings({ chapterDateStyle: v })} />
+      </div>
+      <SettingToggle label={t('settings.library.scanlatorTint')} desc={t('settings.library.scanlatorTintDesc')} checked={settingsState.settings.chapterScanlatorTint ?? true} onchange={(v) => updateSettings({ chapterScanlatorTint: v })} />
     </div>
   </div>
 

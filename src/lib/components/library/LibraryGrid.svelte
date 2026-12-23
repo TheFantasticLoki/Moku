@@ -10,7 +10,9 @@
   import { settingsState } from '#lib/state/settings.svelte.ts'
   import { trackerState, statusLabel } from '#lib/state/trackers.svelte.ts'
   import { trackingState } from '#lib/state/tracking.svelte.ts'
-  import { loadLibrary } from '#lib/state/library.svelte.ts'
+  import { loadLibrary, libraryState } from '#lib/state/library.svelte.ts'
+  import HoverFacts from '#lib/components/shared/manga/HoverFacts.svelte'
+  import { mediaHover } from '#lib/core/ui/mediaHover.ts'
   import type { Manga } from '#lib/types/index.ts'
   import type { Folder as FolderType } from '#lib/server-adapters/types.ts'
   import type { LibraryViewMode } from '#lib/state/library.svelte.ts'
@@ -62,6 +64,9 @@
   }
 
   const statsAlways = $derived(settingsState.settings.libraryStatsAlways ?? false)
+  const badgeStyle  = $derived(settingsState.settings.mediaBadgeStyle ?? 'glass')
+  const showContinue = $derived(settingsState.settings.mediaHoverActions ?? true)
+  const sortMode = $derived(libraryState.tabSort[tab]?.mode)
   const cropCovers  = $derived(settingsState.settings.libraryCropCovers  ?? true)
 
   const showTypeTag = $derived(
@@ -136,12 +141,13 @@
   {@const isSelected  = selected.has(m.id)}
   {@const caughtUp    = !m.unreadCount && (m.chapters?.totalCount ?? 0) > 0}
   <div role="button" {tabindex}
-    class="row"
+    class="row badges-{badgeStyle}"
     class:row-selected={isSelected}
     class:select-mode={selectMode}
     onclick={(e) => onCardClick(e, m)}
     onkeydown={(e) => cardKey(e, m)}
     oncontextmenu={(e) => onCardContextMenu(e, m)}
+    use:mediaHover={{ manga: m, continue: true, enabled: !selectMode }}
     use:holdForMenu
   >
     <div class="thumb" class:cover-contain={!cropCovers}>
@@ -155,6 +161,7 @@
             <TrackerLogo trackerKey={m.trackLinks[0].trackerKey} iconUrl={trackIcon(m.trackLinks[0].trackerKey)} size={13} />
           </button>
         {/if}
+        <HoverFacts manga={m} {sortMode} layout="row" showContinue={false} />
         {#if m.status === 'COMPLETED'}<span class="badge badge-done">{t('library.grid.badgeCompleted')}</span>{/if}
         {#if caughtUp}<span class="badge badge-done badge-icon" title={t('library.grid.caughtUp')}><Check size={10} weight="bold" /></span>{/if}
         {#if m.downloadCount}
@@ -162,6 +169,8 @@
         {/if}
       </div>
     </div>
+    {#if m.unreadCount}<span class="badge badge-unread" title={t('mediaItem.unreadCount', { count: m.unreadCount })}>{m.unreadCount}</span>{/if}
+    {#if !selectMode && showContinue}<HoverFacts manga={m} layout="row" showFacts={false} showContinue />{/if}
     {#if selectMode}
       <div class="row-select" aria-hidden="true">
         <div class="select-check" class:checked={isSelected}>
@@ -180,13 +189,14 @@
   {@const isSelected  = selected.has(m.id)}
   {@const caughtUp    = !m.unreadCount && (m.chapters?.totalCount ?? 0) > 0}
   <div role="button" {tabindex}
-    class="card"
+    class="card badges-{badgeStyle}"
     class:card-selected={isSelected}
     class:select-mode={selectMode}
     class:stats-always={statsAlways}
     onclick={(e) => onCardClick(e, m)}
     onkeydown={(e) => cardKey(e, m)}
     oncontextmenu={(e) => onCardContextMenu(e, m)}
+    use:mediaHover={{ manga: m, continue: true, enabled: !selectMode }}
     use:holdForMenu
   >
     <div class="cover-wrap" class:cover-contain={!cropCovers}>
@@ -199,6 +209,7 @@
         </span>
       {/if}
       <div class="badges">
+        {#if m.unreadCount}<span class="badge badge-unread" title={t('mediaItem.unreadCount', { count: m.unreadCount })}>{m.unreadCount}</span>{/if}
         {#if m.status === 'COMPLETED'}<span class="badge badge-done">{t('library.grid.badgeCompleted')}</span>{/if}
         {#if caughtUp}<span class="badge badge-done badge-icon" title={t('library.grid.caughtUp')}><Check size={10} weight="bold" /></span>{/if}
         {#if m.downloadCount}
@@ -220,6 +231,7 @@
           <span class="track-text">{statusText} · {link.lastChapterRead}/{total || '?'}</span>
         </button>
       {/if}
+      {#if !selectMode}<HoverFacts manga={m} {sortMode} showContinue={showContinue} onTrack={() => trackManga = m} />{/if}
       {#if selectMode}
         <div class="select-overlay" aria-hidden="true">
           <div class="select-check" class:checked={isSelected}>
@@ -296,6 +308,20 @@
 {/if}
 
 <style>
+  /* The hover strip shows the tracker instead, so the cover isn't covered all the time. */
+  .cover-wrap .track-strip { display: none; }
+  /* The unread count is the one number always on the cover; the other badges still wait for hover, or show all the time with the stats setting. */
+  .cover-wrap .badges { opacity: 1; }
+  .cover-wrap .badges > .badge:not(.badge-unread) { opacity: 0; transition: opacity 0.18s ease; }
+  .card:not(.select-mode):hover .badges > .badge, .card:focus-visible .badges > .badge, .stats-always .badges > .badge { opacity: 1; }
+  /* The checkbox takes that corner in select mode. */
+  .card.select-mode .badges { display: none; }
+  .badge-unread { min-width: 18px; text-align: center; padding: 3px 5px; }
+  .row > .badge-unread { flex-shrink: 0; box-shadow: none; }
+  /* Every badge takes the style picked in settings: glass reads on any cover, accent uses the theme's colours. A download badge with unread chapters keeps its own colour. */
+  .badges-glass .badge:not(.badge-dl-new), .badges-glass .type-tag { background: rgba(0,0,0,0.62); color: rgba(255,255,255,0.9); border: 1px solid rgba(255,255,255,0.2); }
+  .badges-themed .badge:not(.badge-dl-new), .badges-themed .type-tag { background: var(--accent-muted); color: var(--accent-fg); border: 1px solid var(--accent-dim); }
+  .row .badge { box-shadow: none; }
   .content, :global(.library-scroll) {
     flex: 1; overflow-y: auto;
     padding: var(--sp-5) var(--sp-6) var(--sp-6);

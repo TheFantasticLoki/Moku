@@ -466,7 +466,9 @@
 		"exitReader": "退出阅读器",
 		"firstPage": "跳到第一页",
 		"lastPage": "跳到最后一页",
+		"libraryContinue": "继续阅读聚焦的标题",
 		"libraryMenu": "打开所选标题的菜单",
+		"libraryPreview": "显示聚焦标题的预览面板",
 		"openSettings": "打开设置",
 		"pageDown": "向下滚动一屏 / 下一页",
 		"pageUp": "向上滚动一屏 / 上一页",
@@ -610,6 +612,23 @@
 			"opening": "片头",
 			"recap": "前情回顾"
 		}
+	},
+	"mediaItem": {
+		"addedAgo": "{{when}}添加",
+		"continue": "继续阅读",
+		"continueWatching": "继续观看",
+		"newChapterAgo": "{{when}}有新章节",
+		"noDetails": "此来源没有详细信息。",
+		"openFailed": "无法打开下一章",
+		"progress": "{{read}} / {{total}}",
+		"progressUnread": "{{read}} / {{total}} · {{unread}} 未读",
+		"readAgo": "{{when}}阅读",
+		"reread": "重新阅读",
+		"rewatch": "重新观看",
+		"start": "开始阅读",
+		"startWatching": "开始观看",
+		"unreadCount": "{{count}} 未读",
+		"uploadedAgo": "{{when}}上传"
 	},
 	"nav": {
 		"browse": "浏览",
@@ -1594,7 +1613,20 @@
 			"sortNewest": "最新在前",
 			"sortOldest": "最旧在前",
 			"statsAlways": "始终显示卡片统计",
-			"statsAlwaysDesc": "无需悬停即可显示未读与下载数"
+			"statsAlwaysDesc": "无需悬停即可显示未读与下载数",
+			"peekOnHover": "悬停时打开预览",
+			"peekOnHoverDesc": "在标题上停留后显示包含简介、类型和进度的面板。在聚焦的标题上按 I 也可打开。",
+			"peekStyle": "预览样式",
+			"peekStyleDesc": "预览面板的外观",
+			"badgeStyle": "徽章样式",
+			"badgeStyleDesc": "封面上未读数和其他徽章的外观",
+			"peekGlass": "玻璃",
+			"peekThemed": "强调色",
+			"peekDelay": "预览延迟",
+			"peekDelayDesc": "在标题上停留多久后打开预览",
+			"peekDelayValue": "{{seconds}} 秒",
+			"hoverActions": "悬停时显示继续阅读按钮",
+			"hoverActionsDesc": "在封面角落显示一个打开下一章的按钮。在聚焦的标题上按 R 效果相同。"
 		},
 		"performance": {
 			"cacheTitle": "缓存",

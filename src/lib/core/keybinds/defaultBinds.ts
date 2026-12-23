@@ -19,6 +19,8 @@ export interface Keybinds {
   toggleBookmark:         string;
   toggleAutoScroll:       string;
   libraryMenu:            string;
+  libraryContinue:        string;
+  libraryPreview:         string;
 }
 
 export const DEFAULT_KEYBINDS: Keybinds = {
@@ -40,6 +42,8 @@ export const DEFAULT_KEYBINDS: Keybinds = {
   toggleBookmark:         "m",
   toggleAutoScroll:       "s",
   libraryMenu:            "m",
+  libraryContinue:        "r",
+  libraryPreview:         "i",
 };
 
 export const KEYBIND_LABELS: Record<keyof Keybinds, MessageKey> = {
@@ -61,6 +65,8 @@ export const KEYBIND_LABELS: Record<keyof Keybinds, MessageKey> = {
   toggleBookmark:         "keybinds.toggleBookmark",
   toggleAutoScroll:       "keybinds.toggleAutoScroll",
   libraryMenu:            "keybinds.libraryMenu",
+  libraryContinue:        "keybinds.libraryContinue",
+  libraryPreview:         "keybinds.libraryPreview",
 };
 
 // Reader binds only act in the reader, and library binds only on a focused title, so the same key can be used in both.
@@ -70,5 +76,5 @@ export const KEYBIND_GROUPS: { label: MessageKey; keys: (keyof Keybinds)[] }[] =
     "turnChapterRight", "turnChapterLeft", "exitReader", "toggleReadingDirection", "togglePageStyle",
     "toggleFullscreen", "openSettings", "toggleBookmark", "toggleAutoScroll",
   ] },
-  { label: "settings.keybinds.groupLibrary", keys: ["libraryMenu"] },
+  { label: "settings.keybinds.groupLibrary", keys: ["libraryMenu", "libraryContinue", "libraryPreview"] },
 ];

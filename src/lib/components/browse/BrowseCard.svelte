@@ -5,6 +5,8 @@
   import ContextMenu from "#lib/components/shared/ui/ContextMenu.svelte";
   import { browseMenu } from "#lib/components/browse/lib/browseMenu.ts";
   import { holdForMenu } from "#lib/core/ui/touchscreen.ts";
+  import { mediaHover } from "#lib/core/ui/mediaHover.ts";
+  import { settingsState } from "#lib/state/settings.svelte.ts";
   import type { Manga } from "#lib/types/index.ts";
   import { t } from "#lib/i18n/index.svelte.ts";
 
@@ -31,7 +33,7 @@
   }
 </script>
 
-<button class="card" class:overlay {tabindex} {onclick} oncontextmenu={openMenu} use:holdForMenu>
+<button class="card" class:overlay {tabindex} {onclick} oncontextmenu={openMenu} use:mediaHover={{ manga }} use:holdForMenu>
   <div class="frame">
     <Thumbnail
       src={resolvedCover(manga.id, manga.thumbnailUrl)}
@@ -43,7 +45,7 @@
       id={manga.id}
       contentType={manga.contentType}
     />
-    {#if isInLibrary(manga)}<span class="saved">{t("browse.common.saved")}</span>{/if}
+    {#if isInLibrary(manga)}<span class="saved" class:saved-glass={(settingsState.settings.mediaBadgeStyle ?? "glass") === "glass"}>{t("browse.common.saved")}</span>{/if}
     {#if overlay}
       <div class="shade"></div>
       <div class="caption">
@@ -70,6 +72,8 @@
   .title   { margin: 0; height: 2lh; font-size: var(--text-sm); color: var(--text-secondary); line-height: var(--leading-tight); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; transition: color var(--t-base); }
   .card:not(.overlay):is(:hover, :focus-visible) .title { color: var(--text-primary); }
   .saved   { position: absolute; top: var(--sp-2); left: var(--sp-2); z-index: 2; font-family: var(--font-ui); font-size: 9px; letter-spacing: var(--tracking-wide); background: var(--accent-muted); color: var(--accent-fg); border: 1px solid var(--accent-dim); border-radius: var(--radius-sm); padding: 1px 5px; }
+  /* Follows the badge style in Library settings, like the library's own badges. */
+  .saved.saved-glass { background: rgba(0,0,0,0.62); color: rgba(255,255,255,0.9); border-color: rgba(255,255,255,0.2); }
   .shade   { position: absolute; inset: 0; z-index: 1; background: linear-gradient(to top, rgba(0,0,0,0.82) 0%, rgba(0,0,0,0.15) 50%, transparent 72%); pointer-events: none; }
   .caption { position: absolute; bottom: 0; left: 0; right: 0; z-index: 2; padding: var(--sp-2); pointer-events: none; }
   .overlay .title { height: auto; font-size: var(--text-xs); font-weight: var(--weight-medium); color: rgba(255,255,255,0.92); text-shadow: 0 1px 4px rgba(0,0,0,0.7); }

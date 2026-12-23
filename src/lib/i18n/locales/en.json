@@ -277,7 +277,20 @@
       "autoLinkDesc": "When opening a manga, automatically link it to similarly-titled entries",
       "history": "Reading history",
       "historyDesc_one": "{{count}} entries · clearing keeps your reading stats",
-      "historyDesc_other": "{{count}} entries · clearing keeps your reading stats"
+      "historyDesc_other": "{{count}} entries · clearing keeps your reading stats",
+      "peekOnHover": "Open preview on hover",
+      "peekOnHoverDesc": "Show a panel with the description, genres and progress after resting on a title. Press I on a focused title to open it either way.",
+      "peekStyle": "Preview style",
+      "peekStyleDesc": "How the preview panel looks",
+      "badgeStyle": "Badge style",
+      "badgeStyleDesc": "How the unread count and other badges on covers look",
+      "peekGlass": "Glass",
+      "peekThemed": "Accent colour",
+      "peekDelay": "Preview delay",
+      "peekDelayDesc": "How long to rest on a title before its preview opens",
+      "peekDelayValue": "{{seconds}}s",
+      "hoverActions": "Continue reading button on hover",
+      "hoverActionsDesc": "Show a button in the corner of the cover that opens the next chapter. R on a focused title does the same."
     },
     "performance": {
       "renderingTitle": "Rendering",
@@ -938,7 +951,9 @@
     "openSettings": "Open settings",
     "toggleBookmark": "Toggle bookmark",
     "toggleAutoScroll": "Toggle auto scroll",
-    "libraryMenu": "Open the focused title's menu"
+    "libraryMenu": "Open the focused title's menu",
+    "libraryContinue": "Continue reading the focused title",
+    "libraryPreview": "Show the focused title's preview panel"
   },
   "backup": {
     "missingFile": "Backup is missing {{name}}",
@@ -2372,5 +2387,22 @@
       "message": "The download queue is estimated to exceed 95% of your available storage. Download anyway?",
       "confirm": "Download anyway"
     }
+  },
+  "mediaItem": {
+    "addedAgo": "Added {{when}}",
+    "continue": "Continue reading",
+    "continueWatching": "Continue watching",
+    "newChapterAgo": "New chapter {{when}}",
+    "noDetails": "No details from this source.",
+    "openFailed": "Couldn't open the next chapter",
+    "progress": "{{read}} / {{total}}",
+    "progressUnread": "{{read}} / {{total}} · {{unread}} unread",
+    "readAgo": "Read {{when}}",
+    "reread": "Read again",
+    "rewatch": "Watch again",
+    "start": "Start reading",
+    "startWatching": "Start watching",
+    "unreadCount": "{{count}} unread",
+    "uploadedAgo": "Uploaded {{when}}"
   }
 }

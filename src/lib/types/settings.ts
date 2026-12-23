@@ -204,6 +204,14 @@ export interface Settings {
 	serverLocalSourcePath: string
 	qolAnimations: boolean
 	libraryStatsAlways: boolean
+	// The preview panel opens after resting on a title this long; I on a focused title opens it either way.
+	mediaPeekOnHover: boolean
+	mediaPeekDelay: number
+	// glass: dark and see-through. themed: the app's surfaces and accent colours.
+	mediaPeekStyle: 'glass' | 'themed'
+	mediaBadgeStyle: 'glass' | 'themed'
+	// The Continue reading button in the hover strip.
+	mediaHoverActions: boolean
 	pinnedSourceIds: string[]
 	readerPresets: ReaderPreset[]
 	mangaReaderSettings: Record<string, ReaderSettings>
@@ -310,6 +318,11 @@ export const DEFAULT_SETTINGS: Settings = {
 	serverLocalSourcePath: '',
 	qolAnimations: true,
 	libraryStatsAlways: false,
+	mediaPeekOnHover: true,
+	mediaPeekDelay: 1500,
+	mediaPeekStyle: 'themed',
+	mediaBadgeStyle: 'glass',
+	mediaHoverActions: true,
 	pinnedSourceIds: [],
 	readerPresets: [],
 	mangaReaderSettings: {},

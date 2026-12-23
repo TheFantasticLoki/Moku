@@ -29,6 +29,9 @@
   import { toggleInLibrary, askFolderName } from '#lib/components/shared/manga/lib/libraryAsk.ts'
   import { reportBulkFailures } from '#lib/core/runBulk.ts'
   import { continueReading } from '#lib/state/continueReading.ts'
+  import { DEFAULT_KEYBINDS } from '#lib/core/keybinds/defaultBinds.ts'
+  import { keybindLabel } from '#lib/core/keybinds/keybindEngine.ts'
+  const binds = () => ({ ...DEFAULT_KEYBINDS, ...settingsState.settings.keybinds })
   import { resumeLabel } from '#lib/components/shared/manga/mediaText.ts'
   import { progressOf, resumeKind } from '#lib/core/mediaFacts.ts'
 
@@ -199,7 +202,7 @@
     }
 
     return [
-      { label: resumeLabel(m), icon: resumeKind(progressOf(m)) === 'reread' ? ArrowCounterClockwise : Play, onClick: () => void continueReading(m) },
+      { label: resumeLabel(m), icon: resumeKind(progressOf(m)) === 'reread' ? ArrowCounterClockwise : Play, shortcut: keybindLabel(binds().libraryContinue), onClick: () => void continueReading(m) },
       { label: t('library.grid.manageTracking'), icon: Link, onClick: () => grid?.openTracking(m) },
       { separator: true },
       { label: m.inLibrary ? t('library.menu.removeFromLibrary') : t('library.menu.addToLibrary'), icon: Books,

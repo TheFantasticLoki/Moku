@@ -27,6 +27,7 @@
   import { hasOverrides, loadMediaAutomation } from '#lib/state/automation.svelte.ts'
   import { openMangaFolder }           from '#lib/core/filesystem.ts'
   import { pickResume, readProgress, filterChapters } from '#lib/core/chapterList.ts'
+  import { keybindLabel }             from '#lib/core/keybinds/keybindEngine.ts'
   import { KeyRange, idsBetween }      from '#lib/core/selection.ts'
   import { toggleInLibrary }           from '#lib/components/shared/manga/lib/libraryAsk.ts'
   import type { Manga, Chapter } from '#lib/types/index.ts'
@@ -363,7 +364,7 @@
     const items: MenuEntry[] = [
       { label: ch.read ? t(anime ? 'series.menu.markUnwatched' : 'series.menu.markUnread') : t(anime ? 'series.menu.markWatched' : 'series.menu.markRead'), icon: ch.read ? Circle : CheckCircle, onClick: () => markRead(ch.id, !ch.read) },
       { label: t(ch.bookmarked ? 'series.menu.removeBookmark' : 'series.menu.bookmark'), icon: BookmarkSimple, onClick: () => bookmark([ch.id], !ch.bookmarked) },
-      { label: t('series.menu.select'), icon: CheckSquare, onClick: () => { selectedIds = new Set(selectedIds).add(ch.id); selectAnchor = ch.id } },
+      { label: t('series.menu.select'), icon: CheckSquare, shortcut: keybindLabel(' '), onClick: () => { selectedIds = new Set(selectedIds).add(ch.id); selectAnchor = ch.id } },
       { separator: true },
       { label: t(anime ? 'series.menu.markAboveWatched' : 'series.menu.markAboveRead'),   icon: ArrowFatLinesUp,   onClick: () => markAboveRead(idx),   disabled: above.filter(c => !c.read).length === 0 },
       { label: t(anime ? 'series.menu.markAboveUnwatched' : 'series.menu.markAboveUnread'), icon: ArrowFatLineUp,    onClick: () => markAboveUnread(idx), disabled: above.filter(c => c.read).length === 0 },

@@ -1582,6 +1582,8 @@
 			"groupReader": "阅读器",
 			"hint": "点击绑定项后按下新按键组合即可重新绑定。",
 			"listening": "按下按键…",
+			"menuKeys": "在菜单中显示按键",
+			"menuKeysDesc": "在菜单项旁显示执行相同操作的按键，例如“选择”旁的 Space",
 			"resetAll": "全部重置",
 			"title": "键盘快捷键"
 		},

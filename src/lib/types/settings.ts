@@ -218,6 +218,8 @@ export interface Settings {
 	mediaPeekSections: Record<MediaPeekSection, boolean>
 	// The Continue reading button in the hover strip.
 	mediaHoverActions: boolean
+	// Fork: show each menu entry's key, such as R for Continue reading.
+	menuKeyHints: boolean
 	pinnedSourceIds: string[]
 	readerPresets: ReaderPreset[]
 	mangaReaderSettings: Record<string, ReaderSettings>
@@ -331,6 +333,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	mediaHoverFacts: { tracker: true, sortValue: true, progress: true, bar: true },
 	mediaPeekSections: { progress: true, dates: true, trackers: true, genres: true, description: true },
 	mediaHoverActions: true,
+	menuKeyHints: true,
 	pinnedSourceIds: [],
 	readerPresets: [],
 	mangaReaderSettings: {},

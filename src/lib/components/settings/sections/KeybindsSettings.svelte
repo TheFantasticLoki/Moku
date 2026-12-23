@@ -4,6 +4,7 @@
   import { DEFAULT_KEYBINDS, KEYBIND_GROUPS, KEYBIND_LABELS } from '#lib/core/keybinds/defaultBinds.ts'
   import type { Keybinds } from '#lib/core/keybinds/defaultBinds.ts'
   import { t } from '#lib/i18n/index.svelte.ts'
+  import SettingToggle from '#lib/components/settings/SettingToggle.svelte'
 
   function resetKeybinds() {
     updateSettings({ keybinds: { ...DEFAULT_KEYBINDS } })
@@ -40,6 +41,11 @@
       <button class="s-btn" onclick={resetKeybinds}>{t('settings.keybinds.resetAll')}</button>
     </p>
     <p class="s-kb-hint">{t('settings.keybinds.hint')}</p>
+  </div>
+  <div class="s-section">
+    <div class="s-section-body">
+      <SettingToggle label={t('settings.keybinds.menuKeys')} desc={t('settings.keybinds.menuKeysDesc')} checked={settingsState.settings.menuKeyHints ?? true} onchange={(v) => updateSettings({ menuKeyHints: v })} />
+    </div>
   </div>
   {#each KEYBIND_GROUPS as group}
   <div class="s-section">

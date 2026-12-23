@@ -8,6 +8,8 @@
     disabled?:  boolean;
     separator?: never;
     children?:  MenuEntry[];
+    // Fork: the key that does the same on the focused item, shown at the end of the entry, such as "R".
+    shortcut?:  string;
   }
   export interface MenuSeparator { separator: true }
   export type MenuEntry = MenuItem | MenuSeparator;
@@ -15,6 +17,7 @@
 
 <script lang="ts">
   import { uiZoom } from "#lib/core/util.ts";
+  import { settingsState } from "#lib/state/settings.svelte.ts";
   interface Props {
     x:       number;
     y:       number;
@@ -23,6 +26,7 @@
   }
 
   let { x, y, items, onClose }: Props = $props();
+  const showKeys = $derived(settingsState.settings.menuKeyHints ?? true);
 
   let focused  = $state(-1);
   let el       = $state<HTMLDivElement | undefined>(undefined);
@@ -171,6 +175,7 @@
             {#if mi.icon}<mi.icon size={13} weight="light" />{/if}
           </span>
           <span class="label">{mi.label}</span>
+          {#if showKeys && mi.shortcut && !hasSub}<kbd class="shortcut">{mi.shortcut}</kbd>{/if}
           {#if hasSub}<span class="sub-arrow">›</span>{/if}
         </button>
         {#if hasSub && subOpen === i}
@@ -192,6 +197,7 @@
                     {#if sc.icon}<sc.icon size={13} weight="light" />{/if}
                   </span>
                   <span class="label">{sc.label}</span>
+                  {#if showKeys && sc.shortcut}<kbd class="shortcut">{sc.shortcut}</kbd>{/if}
                 </button>
               {/if}
             {/each}
@@ -239,6 +245,7 @@
   .icon { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex-shrink: 0; color: var(--text-faint); border-radius: var(--radius-sm); }
   .icon-danger { color: var(--color-error); opacity: 0.7; }
   .label { flex: 1; line-height: 1.3; }
+  .shortcut { margin-left: var(--sp-3); font-family: var(--font-ui); font-size: var(--text-2xs); letter-spacing: var(--tracking-wide); color: var(--text-faint); }
   .sub-arrow { font-size: 14px; color: var(--text-faint); line-height: 1; margin-left: auto; padding-left: var(--sp-1); }
   .sep { height: 1px; background: var(--border-dim); margin: 3px var(--sp-1); }
 

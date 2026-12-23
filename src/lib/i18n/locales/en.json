@@ -245,6 +245,8 @@
       "title": "Keyboard Shortcuts",
       "resetAll": "Reset all",
       "hint": "Click a binding to rebind, then press the new key combination.",
+      "menuKeys": "Show keys in menus",
+      "menuKeysDesc": "Write the key that does the same beside a menu entry, such as Space for Select",
       "groupReader": "Reader",
       "groupLibrary": "Library and browse",
       "listening": "Press key…"

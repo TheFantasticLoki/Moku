@@ -66,7 +66,8 @@
 
   function onCardClick(e: MouseEvent, m: Manga) {
     if (libraryState.selectMode) {
-      if (e.shiftKey) libraryState.selectRange(libraryState.filteredItems.map(m => m.id), m.id)
+      // Ranges follow what's on screen: section order, without collapsed sections.
+      if (e.shiftKey) libraryState.selectRange(libraryState.visibleItems.map(m => m.id), m.id)
       else libraryState.toggleSelect(m.id)
       return
     }
@@ -75,7 +76,7 @@
   }
 
   function toggleSelectAll() {
-    const ids = libraryState.filteredItems.map(m => m.id)
+    const ids = libraryState.visibleItems.map(m => m.id)
     if (ids.length > 0 && ids.every(id => libraryState.selected.has(id))) libraryState.clearSelection()
     else libraryState.selectAll(ids)
   }
@@ -358,6 +359,7 @@
       tab={libraryState.tab}
       tabSortMode={libraryState.tabSort[libraryState.tab]?.mode ?? 'az'}
       tabSortDir={libraryState.tabSort[libraryState.tab]?.dir ?? 'asc'}
+      tabGroup={libraryState.group}
       tabStatus={libraryState.tabStatus[libraryState.tab] ?? 'ALL'}
       tabTrackerStatus={libraryState.tabTrackerStatus[libraryState.tab] ?? 'ALL'}
       tabFilters={libraryState.tabFilters[libraryState.tab] ?? {}}
@@ -379,6 +381,7 @@
       onSearchChange={onSearch}
       onSortChange={(mode) => libraryState.setTabSort(libraryState.tab, mode)}
       onSortDirToggle={() => libraryState.toggleTabSortDir(libraryState.tab)}
+      onGroupChange={(g) => libraryState.setTabGroup(libraryState.tab, g)}
       onSortPanelToggle={() => sortPanelOpen = !sortPanelOpen}
       onStatusChange={(s) => libraryState.setTabStatus(libraryState.tab, s)}
       onTrackerStatusChange={(s) => libraryState.setTabTrackerStatus(libraryState.tab, s)}
@@ -393,7 +396,11 @@
     />
 
     <LibraryGrid
-      items={libraryState.filteredItems}
+      items={libraryState.visibleItems}
+      sections={libraryState.sections}
+      group={libraryState.group}
+      collapsed={libraryState.collapsed}
+      onToggleSection={(key) => libraryState.toggleSection(libraryState.tab, key)}
       loading={libraryState.loading}
       selectMode={libraryState.selectMode}
       selected={libraryState.selected}

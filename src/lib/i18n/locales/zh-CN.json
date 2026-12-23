@@ -549,6 +549,20 @@
 			"setDefaultFolder": "设为默认文件夹",
 			"showTab": "在库中显示此标签页"
 		},
+		"sections": {
+			"caughtUp": "已追上",
+			"collapse": "折叠 {{name}}",
+			"earlier": "更早",
+			"expand": "展开 {{name}}",
+			"month": "本月",
+			"never": "从未阅读",
+			"reading": "阅读中",
+			"today": "今天",
+			"unknownSource": "未知来源",
+			"unknownStatus": "未知状态",
+			"unstarted": "未开始",
+			"week": "本周"
+		},
 		"toast": {
 			"folderRefreshed": "文件夹已刷新",
 			"folderRefreshedBody": "{{name}}（更新 {{count}} 章）",
@@ -567,6 +581,13 @@
 		"toolbar": {
 			"ascending": "升序",
 			"descending": "降序",
+			"groupBy": "分组方式",
+			"groupLastRead": "上次阅读",
+			"groupNone": "无",
+			"groupReading": "阅读状态",
+			"groupSource": "来源",
+			"groupStatus": "连载状态",
+			"groupType": "内容类型",
 			"orderBy": "排序依据",
 			"showTrackedOnly": "只显示已追踪",
 			"showingTrackedOnly": "当前只显示已追踪",

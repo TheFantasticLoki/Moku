@@ -3,6 +3,7 @@ import { LIBRARY_SORT_VERSION } from '#lib/core/librarySort.ts'
 import type { ChapterShowFilter } from '#lib/core/chapterList.ts'
 import type { LibraryStatusFilter, LibraryTrackerStatusFilter, LibraryContentFilter } from '#lib/state/library.svelte.ts'
 import type { LibrarySortOption } from '#lib/core/librarySort.ts'
+import type { LibraryGroup } from '#lib/core/librarySections.ts'
 
 export type PageStyle = 'auto' | 'paged' | 'strip'
 
@@ -198,6 +199,9 @@ export interface Settings {
 	libraryTabStatus: Record<string, LibraryStatusFilter>
 	libraryTabTrackerStatus: Record<string, LibraryTrackerStatusFilter>
 	libraryTabFilters: Record<string, Partial<Record<LibraryContentFilter, boolean>>>
+	libraryTabGroup: Record<string, LibraryGroup>
+	// Collapsed sections per tab, as "group:key", so each grouping remembers its own.
+	libraryTabCollapsed: Record<string, string[]>
 	maxPageWidth?: number
 	extraScanDirs: string[]
 	serverDownloadsPath: string
@@ -305,6 +309,8 @@ export const DEFAULT_SETTINGS: Settings = {
 	libraryTabStatus: {},
 	libraryTabTrackerStatus: {},
 	libraryTabFilters: {},
+	libraryTabGroup: {},
+	libraryTabCollapsed: {},
 	extraScanDirs: [],
 	serverDownloadsPath: '',
 	serverLocalSourcePath: '',

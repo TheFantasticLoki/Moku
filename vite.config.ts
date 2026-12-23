@@ -47,10 +47,10 @@ export default defineConfig({
     port: 1420,
     strictPort: true,
     watch: {
-      // packaging/ can hold a whole makepkg build tree; matched from this root only.
+      // packaging/ and nested .claude/ worktrees hold files the app never imports.
       ignored: [
         '**/src-tauri/**',
-        (file: string) => file.startsWith(root) && /^[/\\]packaging([/\\]|$)/.test(file.slice(root.length)),
+        (file: string) => file.startsWith(root) && /^[/\\](packaging|\.claude)([/\\]|$)/.test(file.slice(root.length)),
       ],
     },
   },

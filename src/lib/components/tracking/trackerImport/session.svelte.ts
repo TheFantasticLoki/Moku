@@ -55,10 +55,10 @@ export class TrackerImportSession {
     const opts = trackerState.byKey(this.trackerKey)?.statusOptions;
     return opts?.length ? opts.map(s => s.value) : ALL_STATUSES;
   });
-  // Import only has manga and anime flows, and a tracker may cover just one.
+  // Offer only the kinds this tracker covers.
   readonly importKinds = $derived.by((): ContentType[] => {
     const covers = trackerState.byKey(this.trackerKey)?.contentTypes;
-    const kinds = (["MANGA", "ANIME"] as ContentType[]).filter(k => !covers || covers.includes(k));
+    const kinds = (["MANGA", "ANIME", "NOVEL"] as ContentType[]).filter(k => !covers || covers.includes(k));
     return kinds.length ? kinds : ["MANGA"];
   });
   readonly allSources = $derived(extensionsState.installed.filter(e => e.installed && e.contentType === this.importKind).map(toSource));
@@ -212,6 +212,7 @@ export class TrackerImportSession {
   }
 
   applyKindChrome() {
+    if (!this.importKinds.includes(this.importKind)) this.importKind = this.importKinds[0];
     this.targetSource = null;
     this.massSourceId = "";
     this.listSnapshot = [];

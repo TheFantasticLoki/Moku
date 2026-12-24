@@ -54,6 +54,7 @@
     "contentType": "Content type",
     "contentAll": "All",
     "contentManga": "Manga",
+    "contentNovel": "Novel",
     "contentNovels": "Novels",
     "contentAnime": "Anime"
   },
@@ -996,6 +997,7 @@
     "matchOnSourceLabel": "Or match on a source",
     "installAnimeSource": "Install an anime source to match titles.",
     "installMangaSource": "Install a manga source to match titles.",
+    "installNovelSource": "Install a novel source to match titles.",
     "searchingProgress": "Searching {{done}} / {{total}}…",
     "matchSummary": "{{found}} found · {{already}} already · {{missing}} missing",
     "stopMatching": "Stop matching",

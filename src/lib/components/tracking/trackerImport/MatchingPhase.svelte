@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ArrowRight, Books, FilmSlate, Pause, Sparkle, CircleNotch, Check, Warning } from "phosphor-svelte";
+  import { ArrowRight, Books, FilmSlate, BookOpenText, Pause, Sparkle, CircleNotch, Check, Warning } from "phosphor-svelte";
   import Thumbnail from "#lib/components/shared/manga/Thumbnail.svelte";
   import ExtensionIcon from "#lib/components/extensions/ExtensionIcon.svelte";
   import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
@@ -37,6 +37,8 @@
         <div class="source-icon-wrap small logo">
           {#if session.isAnime}
             <FilmSlate size={12} weight="light" />
+          {:else if session.importKind === "NOVEL"}
+            <BookOpenText size={12} weight="light" />
           {:else}
             <Books size={12} weight="light" />
           {/if}

@@ -49,7 +49,7 @@ export class TrackerImportSession {
   private snapshotTask: Promise<void> | null = null;
   private persistTimer: ReturnType<typeof setTimeout> | null = null;
   private quotaWarned = false;
-  private localTitles: LocalTitle[] | null = null;
+  private localTitles = $state.raw<LocalTitle[] | null>(null);
 
   readonly isAnime = $derived(this.importKind === "ANIME");
   readonly trackerName = $derived(trackerState.byKey(this.trackerKey)?.name ?? this.trackerKey);
@@ -78,6 +78,8 @@ export class TrackerImportSession {
   readonly missingIds = $derived(this.missingEntries.map(e => e.remote.remoteId));
   readonly pendingCount = $derived(this.entries.filter(e => e.status === "pending").length);
   readonly pulledSet = $derived(new Set(this.pulledIds));
+  // Entries import would link to a library title rather than add.
+  readonly linkableSet = $derived(this.localTitles ? new Set(libraryMatches(this.listSnapshot, this.localTitles, this.trackerKey).keys()) : new Set<string>());
   readonly allMissingSelected = $derived(this.missingIds.length > 0 && this.missingIds.every(id => this.selectedIds.includes(id)));
   readonly selectedMissing = $derived(this.selectedIds.filter(id => this.missingIds.includes(id)).length);
 
@@ -144,9 +146,10 @@ export class TrackerImportSession {
     this.snapshotLoading = true;
     const run = (async () => {
       try {
+        this.localTitles = null;
         const [remote, local] = await Promise.all([
           tsunagu.trackerLibrary(this.trackerKey, kind, [...this.statuses]),
-          tsunagu.library(kind).catch(() => []),
+          this.loadLocalTitles(),
         ]);
         if (this.cancelled || this.importKind !== kind) return;
         this.listSnapshot = remote;
@@ -223,6 +226,7 @@ export class TrackerImportSession {
     this.listSnapshot = [];
     this.snapshotAt = 0;
     this.pulledIds = [];
+    this.localTitles = null;
     this.snapshotTask = null;
     this.draft = readCache(this.trackerKey, this.importKind);
     this.ledger = readLedger(this.trackerKey, this.importKind);

@@ -115,7 +115,7 @@
   :where(.modal) :global(.source-icon-wrap.small) { width: 20px; height: 20px; border-radius: var(--radius-sm); }
   :where(.modal) :global(:where(.source-icon-wrap) .source-icon) { width: 100%; height: 100%; object-fit: cover; }
 
-  :where(.modal) :global(.entry-cover-wrap) { width: 28px; height: 42px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
+  :where(.modal) :global(.entry-cover-wrap) { width: 44px; height: 66px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
   :where(.modal) :global(:where(.entry-cover-wrap) .entry-cover) { width: 100%; height: 100%; object-fit: cover; }
   :where(.modal) :global(.entry-info) { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow: hidden; }
   :where(.modal) :global(.entry-title) { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--text-sm); color: var(--text-secondary); }

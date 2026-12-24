@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { X, CircleNotch, Check, Warning, ArrowsClockwise, Play, TrayArrowDown } from "phosphor-svelte";
+  import { X, CircleNotch, Check, Warning, ArrowsClockwise, Play, TrayArrowDown, CaretRight } from "phosphor-svelte";
   import Thumbnail from "#lib/components/shared/manga/Thumbnail.svelte";
+  import EntryDetails from "./EntryDetails.svelte";
+  import { marquee } from "./marquee.ts";
   import { settingsState } from "#lib/state/settings.svelte.ts";
   import { sourceErrorLabel } from "#lib/core/sourceErrors.ts";
   import { canonicalLang, LANG_ALL } from "#lib/core/lang.ts";
@@ -42,6 +44,16 @@
       .sort((a, b) => rank(a.e.status) - rank(b.e.status));
   });
   const missingCount = $derived(session.missingEntries.length);
+  const colCount = $derived(session.stubImport ? 5 : 6);
+
+  let expandedId = $state<string | null>(null);
+  function toggle(id: string) {
+    expandedId = expandedId === id ? null : id;
+  }
+  // Clicking a row opens it, unless the click was on one of its controls.
+  function rowClick(e: MouseEvent, id: string) {
+    if (!(e.target as HTMLElement).closest("button, select, input, a")) toggle(id);
+  }
 </script>
 
 <div class="assign-summary">
@@ -96,12 +108,15 @@
         <th class="col-prog">{session.isAnime ? t('trackerImport.colEp') : t('trackerImport.colCh')}</th>
         {#if !session.stubImport}<th class="col-src">{t('trackerImport.colSource')}</th>{/if}
         <th class="col-stat">{session.stubImport ? t('trackerImport.colStatus') : t('trackerImport.colMatch')}</th>
+        <th class="col-caret"></th>
       </tr>
     </thead>
     <tbody>
       {#each assignRows as { e: entry, idx } (entry.remote.remoteId)}
         {@const retrying = session.retryingIds.includes(entry.remote.remoteId)}
-        <tr class:row-ok={entry.status === "found" || entry.status === "link" || entry.status === "imported"}>
+        {@const open = expandedId === entry.remote.remoteId}
+        {@const cover = entry.libraryMatch ?? (entry.status === "found" || entry.status === "imported" ? entry.match : null)}
+        <tr class="entry-tr" class:row-ok={entry.status === "found" || entry.status === "link" || entry.status === "imported"} class:row-open={open} onclick={(e) => rowClick(e, entry.remote.remoteId)}>
           <td class="col-check">
             {#if entry.status === "no-match" || entry.status === "searching" || entry.status === "pending"}
               <input
@@ -118,17 +133,22 @@
               <div class="entry-cover-wrap">
                 <Thumbnail src={entry.remote.coverUrl ?? ""} alt={displayTitle(entry.remote)} class="entry-cover" />
               </div>
+              {#if cover}
+                <div class="entry-cover-match">
+                  <Thumbnail src={cover.thumbnailUrl} alt={cover.title} class="entry-match-cover" />
+                </div>
+              {/if}
               <div class="entry-info">
                 <span class="entry-title">
-                  <span class="entry-title-text">{displayTitle(entry.remote)}</span>
+                  <span class="entry-title-text" use:marquee>{displayTitle(entry.remote)}</span>
                   {#if entry.fresh}<span class="new-pill">{t('trackerImport.newPill')}</span>{/if}
                 </span>
                 {#if entry.libraryMatch && (entry.status === "link" || entry.status === "imported")}
-                  <span class="entry-sub">{t(entry.status === "link" ? 'trackerImport.linkToLibrary' : 'trackerImport.linkedToLibrary', { title: entry.libraryMatch.title })}</span>
+                  <span class="entry-sub" use:marquee>{t(entry.status === "link" ? 'trackerImport.linkToLibrary' : 'trackerImport.linkedToLibrary', { title: entry.libraryMatch.title })}</span>
                 {:else if entry.match && (entry.status === "found" || entry.status === "imported")}
-                  <span class="entry-sub">{entry.match.title}</span>
+                  <span class="entry-sub" use:marquee>{entry.match.title}</span>
                 {:else if displaySub(entry.remote)}
-                  <span class="entry-sub">{displaySub(entry.remote)}</span>
+                  <span class="entry-sub" use:marquee>{displaySub(entry.remote)}</span>
                 {/if}
               </div>
             </div>
@@ -161,11 +181,9 @@
               {:else if entry.status === "found"}
                 <Check size={13} weight="bold" style="color:var(--color-success)" />
                 <span class="entry-done">{session.stubImport ? t('trackerImport.ready') : t('trackerImport.matched')}</span>
-                {#if session.stubImport}
-                  <button class="entry-exclude-btn" onclick={() => session.excludeEntry(idx)} title={t('trackerImport.skipTitle')}>
-                    <X size={10} weight="bold" />
-                  </button>
-                {/if}
+                <button class="entry-exclude-btn" onclick={() => session.excludeEntry(idx)} title={t('trackerImport.skipTitle')}>
+                  <X size={10} weight="bold" />
+                </button>
               {:else if entry.status === "link"}
                 <Check size={13} weight="bold" style="color:var(--color-success)" />
                 <span class="entry-done">{t('trackerImport.ready')}</span>
@@ -191,7 +209,17 @@
               {/if}
             </div>
           </td>
+          <td class="col-caret">
+            <button class="caret-btn" class:caret-open={open} onclick={() => toggle(entry.remote.remoteId)} aria-expanded={open} title={t(open ? 'trackerImport.hideDetails' : 'trackerImport.showDetails')}>
+              <CaretRight size={14} weight="bold" />
+            </button>
+          </td>
         </tr>
+        {#if open}
+          <tr class="details-row">
+            <td colspan={colCount}><EntryDetails {entry} isAnime={session.isAnime} trackerName={session.trackerName} /></td>
+          </tr>
+        {/if}
       {/each}
     </tbody>
   </table>
@@ -269,5 +297,15 @@
   .table-title { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
   .entry-exclude-btn { display: flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--radius-sm); color: var(--text-faint); background: none; border: none; cursor: pointer; transition: color var(--t-base), background var(--t-base); flex-shrink: 0; }
   .entry-exclude-btn:hover { color: var(--color-error); background: var(--bg-raised); }
+  .entry-tr { cursor: pointer; }
+  .row-open { background: var(--bg-raised); }
+  .col-caret { width: 36px; }
+  .caret-btn { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: var(--radius-sm); color: var(--text-faint); background: none; border: none; cursor: pointer; transition: transform var(--t-base), color var(--t-base); }
+  .caret-btn:hover { color: var(--text-secondary); }
+  .caret-open { transform: rotate(90deg); }
+  .assign-table tbody tr.details-row:hover { background: none; }
+  .details-row td { padding: 0; }
+  .entry-cover-match { width: 40px; height: 60px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
+  :where(.entry-cover-match) :global(.entry-match-cover) { width: 100%; height: 100%; object-fit: cover; }
   .dry-run { display: flex; align-items: center; gap: 8px; margin-right: auto; font-family: var(--font-ui); font-size: var(--text-2xs); color: var(--text-faint); letter-spacing: var(--tracking-wide); }
 </style>

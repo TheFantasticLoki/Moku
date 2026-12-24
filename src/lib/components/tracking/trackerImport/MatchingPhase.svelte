@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ArrowRight, Books, FilmSlate, Pause, Sparkle, CircleNotch, Check, Warning } from "phosphor-svelte";
+  import { ArrowRight, Books, FilmSlate, Pause, Sparkle, CircleNotch, Check, Warning, X } from "phosphor-svelte";
+  import { marquee } from "./marquee.ts";
   import Thumbnail from "#lib/components/shared/manga/Thumbnail.svelte";
   import ExtensionIcon from "#lib/components/extensions/ExtensionIcon.svelte";
   import TrackerLogo from "#lib/components/tracking/TrackerLogo.svelte";
@@ -75,29 +76,37 @@
   {/if}
 </div>
 
+{#snippet exclude(idx: number)}
+  <button class="entry-exclude-btn" onclick={() => session.excludeEntry(idx)} title={t('trackerImport.skipTitle')}>
+    <X size={10} weight="bold" />
+  </button>
+{/snippet}
+
 <div class="entry-list">
-  {#each session.entries as entry}
+  {#each session.entries as entry, idx}
     <div class="entry-row" class:entry-imported={entry.status === "imported"} class:entry-failed={entry.status === "failed"} class:entry-already={entry.status === "already"}>
       <div class="entry-cover-wrap">
         <Thumbnail src={entry.remote.coverUrl ?? ""} alt={displayTitle(entry.remote)} class="entry-cover" />
       </div>
       <div class="entry-info">
         <span class="entry-title">
-          <span class="entry-title-text">{displayTitle(entry.remote)}</span>
+          <span class="entry-title-text" use:marquee>{displayTitle(entry.remote)}</span>
           {#if entry.fresh}<span class="new-pill">{t('trackerImport.newPill')}</span>{/if}
         </span>
         {#if displaySub(entry.remote)}
-          <span class="entry-sub">{displaySub(entry.remote)}</span>
+          <span class="entry-sub" use:marquee>{displaySub(entry.remote)}</span>
         {/if}
         {#if (entry.status === "link" || entry.status === "imported") && entry.libraryMatch}
           <span class="entry-match">
+            {#if entry.status === "link"}{@render exclude(idx)}{/if}
             <Books size={9} weight="fill" style="color:var(--accent-fg);flex-shrink:0" />
-            {t(entry.status === "link" ? 'trackerImport.linkToLibrary' : 'trackerImport.linkedToLibrary', { title: entry.libraryMatch.title })}
+            <span class="entry-match-text" use:marquee>{t(entry.status === "link" ? 'trackerImport.linkToLibrary' : 'trackerImport.linkedToLibrary', { title: entry.libraryMatch.title })}</span>
           </span>
         {:else if entry.status === "found" && entry.match}
           <span class="entry-match">
+            {@render exclude(idx)}
             <Sparkle size={9} weight="fill" style="color:var(--accent-fg);flex-shrink:0" />
-            {entry.match.title}
+            <span class="entry-match-text" use:marquee>{entry.match.title}</span>
             <span class="entry-sim">{Math.round(entry.similarity * 100)}%</span>
             <span class="entry-prog">{progressWord} {entry.remote.progress}</span>
           </span>
@@ -160,6 +169,9 @@
   .entry-sim { background: var(--bg-overlay); border: 1px solid var(--border-dim); border-radius: var(--radius-sm); padding: 0 4px; font-size: 9px; flex-shrink: 0; }
   .entry-prog { flex-shrink: 0; }
   .entry-status { display: flex; align-items: center; gap: var(--sp-1); flex-shrink: 0; }
-  .entry-cover-match { width: 24px; height: 36px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
+  .entry-match-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .entry-exclude-btn { display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: var(--radius-sm); color: var(--text-faint); background: none; border: none; cursor: pointer; flex-shrink: 0; }
+  .entry-exclude-btn:hover { color: var(--color-error); background: var(--bg-overlay); }
+  .entry-cover-match { width: 40px; height: 60px; border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-raised); border: 1px solid var(--border-dim); flex-shrink: 0; }
   :where(.entry-cover-match) :global(.entry-match-cover) { width: 100%; height: 100%; object-fit: cover; }
 </style>

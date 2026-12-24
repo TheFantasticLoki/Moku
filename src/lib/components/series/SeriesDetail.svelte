@@ -344,8 +344,8 @@
     }
     items.push(
       { separator: true },
-      { label: t('series.menu.deselect'), icon: Square, onClick: () => { const next = new Set(selectedIds); next.delete(ch.id); selectedIds = next } },
-      { label: t('series.actions.clearSelection'), icon: X, onClick: clearSelection },
+      { label: t('series.menu.deselect'), icon: Square, shortcut: keybindLabel(' '), onClick: () => { const next = new Set(selectedIds); next.delete(ch.id); selectedIds = next } },
+      { label: t('series.actions.clearSelection'), icon: X, shortcut: keybindLabel('Escape'), onClick: clearSelection },
     )
     return items
   }

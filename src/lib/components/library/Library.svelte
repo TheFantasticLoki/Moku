@@ -214,7 +214,7 @@
       { label: t('library.menu.deleteAllDownloads'), icon: Trash, danger: true,
         disabled: !(m.downloadCount && m.downloadCount > 0), onClick: () => doDeleteDownloads(m) },
       { separator: true },
-      { label: t('library.menu.select'), icon: CheckSquare, onClick: () => libraryState.enterSelect(m.id) },
+      { label: t('library.menu.select'), icon: CheckSquare, shortcut: keybindLabel(' '), onClick: () => libraryState.enterSelect(m.id) },
       ...(pinned.length ? [{ separator: true } as MenuEntry, ...pinned.map(makeFolderEntry)] : []),
       ...(overflow.length ? [{ label: t('library.menu.moreFolders', { count: overflow.length }), icon: FolderSimple, onClick: () => {}, children: overflow.map(makeFolderEntry) } as MenuEntry] : []),
       { separator: true },
@@ -231,8 +231,8 @@
       ...(inFolderTab ? [{ label: t('library.grid.removeFromFolder'), icon: FolderMinus, disabled: bulkWorking, onClick: bulkRemoveFromFolder }] : []),
       { label: t('library.menu.removeSelected', { count: libraryState.selected.size }), icon: Trash, danger: true, disabled: bulkWorking, onClick: onBulkRemove },
       { separator: true },
-      { label: t('library.menu.deselect'), icon: Square, onClick: () => libraryState.toggleSelect(m.id) },
-      { label: t('library.grid.exitSelect'), icon: X, onClick: () => libraryState.exitSelect() },
+      { label: t('library.menu.deselect'), icon: Square, shortcut: keybindLabel(' '), onClick: () => libraryState.toggleSelect(m.id) },
+      { label: t('library.grid.exitSelect'), icon: X, shortcut: keybindLabel('Escape'), onClick: () => libraryState.exitSelect() },
     ]
   }
 

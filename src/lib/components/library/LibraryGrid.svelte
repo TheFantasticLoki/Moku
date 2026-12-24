@@ -324,6 +324,7 @@
 
 {:else if group !== 'none'}
   <SectionGrid
+    onExtend={onExtendSelection}
     class="library-scroll {viewMode === 'list' ? 'library-list' : ''}"
     onclick={onContentClick}
     label={t('nav.library')}

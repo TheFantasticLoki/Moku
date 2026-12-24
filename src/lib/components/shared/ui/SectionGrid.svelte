@@ -26,11 +26,13 @@
     resetKey?:      unknown
     label?:         string
     isSelected?:    (item: T) => boolean
+    // Shift with a move key: the page selects the range between two item keys, in shown order.
+    onExtend?:      (order: string[], from: string, to: string) => void
   }
 
   let {
     items, key, segments, item, header, minItemWidth, columns, estimateHeight,
-    headerHeight = 38, headerGap, overscan = 600, resetKey, label, isSelected,
+    headerHeight = 38, headerGap, overscan = 600, resetKey, label, isSelected, onExtend,
     onscroll: onUserScroll, class: className = '', ...rest
   }: Props = $props()
 
@@ -142,7 +144,7 @@
       target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + Math.min(r.height / 2, 48) }))
       return
     }
-    if (e.shiftKey) return
+    if (e.shiftKey && !onExtend) return
     const move = moveForKey(e)
     if (!move) return
     const from: GridFocus = cell ? { kind: 'item', index: Number(cell.dataset.vgIndex) } : { kind: 'header', segment: Number(head!.dataset.vgHeader) }
@@ -153,6 +155,8 @@
     const to = moveFocus(layout, from, move, rowsPerPage(layout, viewport), column)
     if (!to) return
     e.preventDefault()
+    // A range skips the headers between sections; a header reached with Shift only takes focus.
+    if (e.shiftKey && from.kind === 'item' && to.kind === 'item') onExtend?.(items.map(key), key(items[from.index]), key(items[to.index]))
     if (to.kind === 'item') void focusIndex(to.index)
     else void focusHeader(to.segment)
   }

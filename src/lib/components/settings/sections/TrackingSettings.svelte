@@ -138,8 +138,9 @@
               </div>
 
             {:else}
-              <p class="s-desc">{t("settings.tracking.authHint")}</p>
+              <p class="s-desc">{tr.authUrl ? t("settings.tracking.authHint") : t("settings.tracking.tokenHint", { name: tr.name })}</p>
               <div class="trk-connect">
+                {#if tr.authUrl}
                 <div class="trk-row">
                   {#if polling[tr.key]}
                     <button class="s-btn s-btn-accent" onclick={() => (polling = { ...polling, [tr.key]: false })}>
@@ -156,6 +157,7 @@
                     </button>
                   {/if}
                 </div>
+                {/if}
                 <div class="trk-row">
                   <input
                     class="s-input full mono"

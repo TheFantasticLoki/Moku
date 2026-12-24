@@ -2065,6 +2065,7 @@
 		},
 		"tracking": {
 			"authHint": "打开授权页面完成批准，或将跳转后的 URL 粘贴到下方。",
+			"tokenHint": "{{name}} 使用个人访问令牌登录。请在 {{name}} 账户设置中创建令牌并粘贴到下方。",
 			"authorize": "授权 {{name}}",
 			"connect": "连接",
 			"connectFailed": "连接失败",

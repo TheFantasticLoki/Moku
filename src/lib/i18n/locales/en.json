@@ -467,6 +467,7 @@
       "importFrom": "Import from {{name}}",
       "disconnect": "Disconnect",
       "authHint": "Open the authorization page and approve access, or paste the redirected URL below.",
+      "tokenHint": "{{name}} signs in with a personal access token. Create one in your {{name}} account settings and paste it below.",
       "waitingCancel": "Waiting… cancel",
       "authorize": "Authorize {{name}}",
       "copyLink": "Copy link",
